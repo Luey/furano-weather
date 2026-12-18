@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Furano Snow</title>
+  <meta name="description" content="Forecast, snow depth and webcams for Furano Ski Resort, Hokkaido.">
+  <meta name="theme-color" content="#0b1726">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Furano">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true"><path d="M4 52 24 20l9 14 7-10 20 28z" fill="currentColor"/><path d="m24 20 5 8-5-2-4 3z" fill="#fff"/></svg>
+      <div>
+        <h1>Furano Snow</h1>
+        <p id="trip-line" class="muted small"></p>
+      </div>
+    </div>
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="forecast" aria-selected="true"><span class="ti">❄︎</span>Forecast</button>
+      <button role="tab" data-tab="snow"><span class="ti">📏</span>Snow depth</button>
+      <button role="tab" data-tab="cams"><span class="ti">🎥</span>Webcams</button>
+      <button role="tab" data-tab="sources"><span class="ti">🔗</span>Sources</button>
+    </nav>
+    <button id="refresh" class="icon-btn" title="Refresh data" aria-label="Refresh data">↻</button>
+  </header>
+
+  <div id="status" class="status" hidden></div>
+
+  <main>
+    <!-- FORECAST -->
+    <section id="tab-forecast" class="tab" data-active>
+      <div class="row between wrap gap">
+        <div class="seg" id="elev-seg" role="radiogroup" aria-label="Elevation">
+          <button data-elev="top" aria-pressed="true">Top <small>1074 m</small></button>
+          <button data-elev="mid">Mid <small>650 m</small></button>
+          <button data-elev="base">Base <small>250 m</small></button>
+        </div>
+        <p class="muted small" id="fc-updated"></p>
+      </div>
+
+      <div class="grid-2">
+        <article class="card now" id="now-card"><div class="skeleton"></div></article>
+        <article class="card" id="summary-card"><div class="skeleton"></div></article>
+      </div>
+
+      <article class="card">
+        <header class="card-h"><h2>Next 72 hours</h2><span class="legend"><i class="lg-snow"></i>snow cm/h <i class="lg-temp"></i>temp °C</span></header>
+        <div id="hourly-chart" class="chart-scroll"><div class="skeleton tall"></div></div>
+      </article>
+
+      <article class="card">
+        <header class="card-h"><h2>16-day outlook</h2><span class="muted small">Open-Meteo best-match blend</span></header>
+        <div id="daily" class="daily"><div class="skeleton tall"></div></div>
+      </article>
+
+      <div class="grid-2">
+        <article class="card">
+          <header class="card-h"><h2>Model snowfall (cm, summit)</h2></header>
+          <div id="models" class="table-wrap"><div class="skeleton"></div></div>
+          <p class="muted small">When the models disagree, trust the forecast less.</p>
+        </article>
+        <article class="card">
+          <header class="card-h"><h2>JMA official forecast</h2><a class="small" target="_blank" rel="noopener" href="https://www.jma.go.jp/bosai/forecast/#area_type=class20s&area_code=0122900">jma.go.jp ↗</a></header>
+          <div id="jma"><div class="skeleton"></div></div>
+        </article>
+      </div>
+
+      <article class="card links-card">
+        <header class="card-h"><h2>Compare with</h2></header>
+        <div class="chips">
+          <a class="chip" target="_blank" rel="noopener" href="https://www.snow-forecast.com/resorts/Furano/6day/top">snow-forecast · top</a>
+          <a class="chip" target="_blank" rel="noopener" href="https://www.snow-forecast.com/resorts/Furano/6day/mid">snow-forecast · mid</a>
+          <a class="chip" target="_blank" rel="noopener" href="https://www.snow-forecast.com/resorts/Furano/6day/bot">snow-forecast · bottom</a>
+          <a class="chip" target="_blank" rel="noopener" href="https://snowstash.com/japan/hokkaido/furano/snow-report">SnowStash</a>
+          <a class="chip" target="_blank" rel="noopener" href="https://www.snowjapan.com/japan-ski-resorts/hokkaido/furano/furano">SnowJapan</a>
+          <a class="chip" target="_blank" rel="noopener" href="https://www.jma.go.jp/bosai/forecast/#area_type=class20s&area_code=0122900">JMA Furano</a>
+        </div>
+      </article>
+    </section>
+
+    <!-- SNOW DEPTH -->
+    <section id="tab-snow" class="tab">
+      <div class="grid-3" id="amedas"><div class="card"><div class="skeleton"></div></div></div>
+      <div class="grid-2">
+        <article class="card">
+          <header class="card-h"><h2>Snow depth, last 72 h</h2><a class="small" target="_blank" rel="noopener" href="https://www.jma.go.jp/bosai/amedas/#area_type=offices&area_code=012000&amdno=12626&format=table1h">AMeDAS ↗</a></header>
+          <div id="depth-chart"><div class="skeleton tall"></div></div>
+          <p class="muted small">JMA AMeDAS gauges in the valley. On the mountain there's more snow, so check the summit stake camera.</p>
+        </article>
+        <article class="card cam-card">
+          <header class="card-h"><h2>Summit snow stake</h2><a class="small" target="_blank" rel="noopener" href="https://www.princehotels.co.jp/ski/furano/livecamera/">resort ↗</a></header>
+          <div class="cam-frame" data-src="https://skiday.app/qjjomrGpZ2icbbkYBQxh/869223047442841/embed" data-title="Furano Ropeway summit snow-depth meter"></div>
+        </article>
+      </div>
+      <article class="card">
+        <header class="card-h"><h2>Modelled snowpack</h2><span class="muted small">Open-Meteo, not measured</span></header>
+        <div id="model-depth"><div class="skeleton"></div></div>
+      </article>
+      <article class="card links-card">
+        <header class="card-h"><h2>Resort-reported depths</h2></header>
+        <p class="muted small">These sites publish the resort's own top and base readings. They don't let other apps read their data, so open them directly:</p>
+        <div class="chips">
+          <a class="chip" target="_blank" rel="noopener" href="https://www.snowjapan.com/japan-ski-resorts/hokkaido/furano/furano">SnowJapan · Furano</a>
+          <a class="chip" target="_blank" rel="noopener" href="https://snowstash.com/japan/hokkaido/furano/snow-report">SnowStash · snow report</a>
+          <a class="chip" target="_blank" rel="noopener" href="https://www.snow-forecast.com/resorts/Furano/snow-report">snow-forecast · snow report</a>
+          <a class="chip" target="_blank" rel="noopener" href="https://www.princehotels.co.jp/ski/furano/winter/coursemap/">Resort · lifts &amp; runs</a>
+        </div>
+      </article>
+    </section>
+
+    <!-- WEBCAMS -->
+    <section id="tab-cams" class="tab">
+      <div class="grid-2">
+        <article class="card cam-card">
+          <header class="card-h"><h2>Ropeway summit</h2><button class="small link-btn" data-reload>Reload</button></header>
+          <div class="cam-frame" data-src="https://skiday.app/qjjomrGpZ2icbbkYBQxh/865036042048031/embed" data-title="Furano Ropeway summit live camera"></div>
+          <p class="muted small">1,074 m · official resort camera</p>
+        </article>
+        <article class="card cam-card">
+          <header class="card-h"><h2>Summit snow stake</h2><button class="small link-btn" data-reload>Reload</button></header>
+          <div class="cam-frame" data-src="https://skiday.app/qjjomrGpZ2icbbkYBQxh/869223047442841/embed" data-title="Furano Ropeway summit snow-depth meter"></div>
+          <p class="muted small">Snow depth meter at the ropeway top</p>
+        </article>
+      </div>
+      <article class="card links-card">
+        <header class="card-h"><h2>More cameras</h2></header>
+        <div class="chips">
+          <a class="chip" target="_blank" rel="noopener" href="https://www.princehotels.co.jp/ski/furano/livecamera/">Resort live camera page</a>
+          <a class="chip" target="_blank" rel="noopener" href="https://snowstash.com/japan/hokkaido/furano/snow-cams">SnowStash snow cams</a>
+          <a class="chip" target="_blank" rel="noopener" href="https://steep.jp/en/livecam">steep.jp live cams</a>
+          <a class="chip" target="_blank" rel="noopener" href="https://www.windy.com/-Webcams/webcams?43.330,142.350,11">Windy webcams near Furano</a>
+        </div>
+      </article>
+    </section>
+
+    <!-- SOURCES / SETTINGS -->
+    <section id="tab-sources" class="tab">
+      <div class="grid-2">
+        <article class="card">
+          <header class="card-h"><h2>Your sources</h2></header>
+          <ul class="src-list">
+            <li><a target="_blank" rel="noopener" href="https://www.snow-forecast.com/resorts/Furano/6day/top"><b>snow-forecast.com</b><span>6-day forecast for top, mid and bottom</span></a></li>
+            <li><a target="_blank" rel="noopener" href="https://www.snowjapan.com/japan-ski-resorts/hokkaido/furano/furano"><b>SnowJapan</b><span>Resort snow depth, reports and history</span></a></li>
+            <li><a target="_blank" rel="noopener" href="https://snowstash.com/japan/hokkaido/furano/snow-report"><b>SnowStash</b><span>Snow report, forecast and cams</span></a></li>
+            <li><a target="_blank" rel="noopener" href="https://www.jma.go.jp/bosai/forecast/#area_type=class20s&area_code=0122900"><b>JMA forecast</b><span>Official forecast for Furano City</span></a></li>
+            <li><a target="_blank" rel="noopener" href="https://www.jma.go.jp/bosai/amedas/#area_type=offices&area_code=012000&amdno=12626&format=table1h"><b>JMA AMeDAS Furano</b><span>Hourly observations, snow depth</span></a></li>
+            <li><a target="_blank" rel="noopener" href="https://www.jma.go.jp/bosai/warning/#area_type=class20s&area_code=0122900&lang=en"><b>JMA warnings</b><span>Weather warnings for Furano (English)</span></a></li>
+          </ul>
+          <p class="muted small">Where the data in this app comes from: JMA's public forecast and AMeDAS feeds, plus Open-Meteo for the numeric forecast (blend, JMA, ECMWF, GFS and ICON models). The webcams are the resort's own.</p>
+        </article>
+        <article class="card">
+          <header class="card-h"><h2>Trip</h2></header>
+          <form id="trip-form" class="form">
+            <label>Arrive <input type="date" name="start" required></label>
+            <label>Leave <input type="date" name="end" required></label>
+            <button type="submit" class="btn">Save</button>
+            <button type="button" class="btn ghost" id="trip-reset">Reset to 2–7 Dec</button>
+          </form>
+          <p class="muted small">Trip days are highlighted in the outlook. The forecast only reaches 16 days ahead, so trip days start to show about two weeks before you arrive.</p>
+          <div id="install-hint" class="muted small"></div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot muted small">Data: <a href="https://www.jma.go.jp/" target="_blank" rel="noopener">Japan Meteorological Agency</a> · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) · Cameras: Furano Ski Resort</footer>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
