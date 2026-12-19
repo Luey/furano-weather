@@ -8,6 +8,7 @@
   --muted: #93abc6;
   --accent: #7cc4ff;
   --snow: #b9e2ff;
+  --rain: #3987e5;
   --temp: #ffb36b;
   --cold: #7cc4ff;
   --good: #7ee0b2;
@@ -117,13 +118,32 @@ main { max-width: 1240px; margin: 0 auto; padding: 16px 20px 32px; }
 .verdict.meh { background: var(--bg2); color: var(--muted); }
 
 /* charts */
-.chart-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.chart-scroll svg { display: block; }
 svg text { fill: var(--muted); font: 11px system-ui, sans-serif; }
 .legend { font-size: 0.75rem; color: var(--muted); display: flex; align-items: center; gap: 6px; }
 .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
 .lg-snow { background: var(--snow); }
-.lg-temp { background: var(--temp); border-radius: 50% !important; }
+.lg-rain { background: var(--rain); }
+.lg-mix { background: linear-gradient(135deg, var(--snow) 50%, var(--rain) 50%); }
+.legend i.lg-freeze { width: 16px; height: 2px; background: var(--temp); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.mt-legend { flex-wrap: wrap; gap: 4px 14px; margin-bottom: 12px; }
+
+/* mountain forecast */
+.mt { display: flex; }
+.mt svg { display: block; flex: none; }
+.mt-scroll { flex: 1; min-width: 0; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: 6px; }
+.mt-scroll:focus-visible { outline: 2px solid var(--accent); }
+.mt .val { fill: var(--text); }
+.mt .strong { font-weight: 650; }
+.mt .sub { font-size: 10px; font-weight: 400; fill: var(--muted); }
+.mt .day-t { fill: var(--text); font-size: 12px; font-weight: 650; }
+.mt .trip-t { fill: var(--trip); }
+.mt .ic-t { font-size: 18px; }
+.mt-read {
+  display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 12px; padding: 10px 12px;
+  background: var(--bg2); border-radius: 10px; font-size: 0.82rem; color: var(--muted);
+}
+.mt-read b { color: var(--text); font-weight: 600; }
 
 /* daily list */
 .daily { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px; }
@@ -138,6 +158,8 @@ svg text { fill: var(--muted); font: 11px system-ui, sans-serif; }
 .day .dicon { font-size: 1.6rem; }
 .day .dsnow { font-weight: 700; color: var(--snow); font-size: 1.1rem; }
 .day .dsnow.zero { color: var(--muted); font-weight: 500; font-size: 0.9rem; }
+.day .drain { font-size: 0.75rem; min-height: 1.1rem; }
+.day .drain i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--rain); margin-right: 4px; }
 .day .dtemp { font-size: 0.85rem; }
 .day .dtemp .lo { color: var(--cold); }
 .day .dwind { font-size: 0.72rem; color: var(--muted); }

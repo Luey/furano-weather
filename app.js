@@ -47,19 +47,25 @@ const ago = (d) => {
   return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
 };
 
-let fromCache = false;
-async function getJSON(url) {
+// What went wrong during a load: 'offline', 'limited' (Open-Meteo's hourly cap) or 'error',
+// set when the service worker had to fall back to a saved copy.
+let fallback = null;
+let limited = false;
+let savedAt = null; // age of the oldest Open-Meteo copy in use
+async function get(url) {
   const res = await fetch(url, { cache: 'no-cache' });
+  if (res.status === 429) limited = true;
   if (!res.ok) throw new Error(`${res.status} ${url}`);
-  if (res.headers.get('x-sw-cache')) fromCache = true;
-  return res.json();
+  const c = res.headers.get('x-sw-cache');
+  if (c) fallback = fallback === 'offline' ? fallback : c;
+  if (c === 'limited') limited = true;
+  const t = Number(res.headers.get('x-saved-at'));
+  if (t && url.includes('api.open-meteo.com')) savedAt = Math.min(savedAt ?? t, t);
+  return res;
 }
-async function getText(url) {
-  const res = await fetch(url, { cache: 'no-cache' });
-  if (!res.ok) throw new Error(`${res.status} ${url}`);
-  if (res.headers.get('x-sw-cache')) fromCache = true;
-  return res.text();
-}
+const getJSON = async (url) => (await get(url)).json();
+const getText = async (url) => (await get(url)).text();
+const LIMIT_MSG = "Open-Meteo's hourly request limit has been reached";
 
 // ---------- weather codes ----------
 // Open-Meteo uses WMO codes.
@@ -126,7 +132,7 @@ const state = { elev: 'top', om: {}, models: null, jma: null, amedas: null, last
 function omUrl(elev) {
   const p = new URLSearchParams({
     latitude: RESORT.lat, longitude: RESORT.lon, elevation: ELEV[elev],
-    hourly: 'temperature_2m,apparent_temperature,snowfall,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,visibility,freezing_level_height,snow_depth',
+    hourly: 'temperature_2m,apparent_temperature,precipitation,snowfall,precipitation_probability,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,visibility,freezing_level_height,snow_depth',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,snowfall_sum,precipitation_sum,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max',
     timezone: 'Asia/Tokyo', forecast_days: 16, past_days: 2,
   });
@@ -157,6 +163,8 @@ function renderForecast() {
   // now card
   const [ic, desc] = wmo(H.weather_code[i0]);
   const vis = H.visibility[i0];
+  const F = freezeHours();
+  const fz = F.freezing_level_height[i0];
   $('#now-card').innerHTML = `
     <header class="card-h"><h2>Now · ${state.elev === 'top' ? 'Summit' : state.elev === 'mid' ? 'Mid-mountain' : 'Base'} ${ELEV[state.elev]} m</h2><span class="muted small">model estimate</span></header>
     <div class="now-main">
@@ -167,7 +175,7 @@ function renderForecast() {
       <div><span>Wind</span><b>${r0(H.wind_speed_10m[i0])} km/h</b></div>
       <div><span>Gusts</span><b>${r0(H.wind_gusts_10m[i0])} km/h</b></div>
       <div><span>Visibility</span><b>${vis == null ? '–' : vis >= 10000 ? '10+ km' : vis >= 1000 ? r1(vis / 1000) + ' km' : r0(vis) + ' m'}</b></div>
-      <div><span>Freezing lvl</span><b>${H.freezing_level_height[i0] == null ? '–' : H.freezing_level_height[i0] <= 0 ? 'Surface' : r0(H.freezing_level_height[i0]) + ' m'}</b></div>
+      <div><span>Freezing lvl</span><b>${fz == null ? '–' : fz <= 0 ? 'Surface' : r0(fz) + ' m'}</b></div>
     </div>`;
 
   // summary
@@ -195,7 +203,7 @@ function renderForecast() {
     <div class="verdict ${cls}">${verdict}</div>
     ${tripNote}`;
 
-  renderHourly(H, i0);
+  renderMountain();
 
   // daily
   const start = D.time.indexOf(today);
@@ -208,6 +216,13 @@ function renderForecast() {
     const [ic] = wmo(D.weather_code[i]);
     const trip = inTrip(t);
     const pow = sn >= 15;
+    let rain = 0, fHi = null;
+    H.time.forEach((ht, j) => {
+      if (!ht.startsWith(t)) return;
+      rain += rainMm(H.precipitation[j], H.snowfall[j]);
+      const f = F.freezing_level_height[j];
+      if (f != null) fHi = Math.max(fHi ?? f, f);
+    });
     return `<div class="day ${t === today ? 'today' : ''} ${trip ? 'trip' : ''}" title="${esc(wmo(D.weather_code[i])[1])}">
       ${trip ? '<span class="badge trip">TRIP</span>' : pow ? '<span class="badge pow">POW</span>' : ''}
       <div class="dname">${t === today ? 'Today' : DAY[dd.dow]}</div>
@@ -215,47 +230,233 @@ function renderForecast() {
       <div class="dicon">${ic}</div>
       <div class="dsnow ${sn < 0.5 ? 'zero' : ''}">${sn < 0.5 ? '—' : r0(sn) + ' cm'}</div>
       <div class="snowbar" style="width:${Math.round((sn / maxSnow) * 100)}%"></div>
+      <div class="drain">${rain >= 0.5 ? `<i></i>${r0(rain)} mm rain` : ''}</div>
       <div class="dtemp"><span>${r0(D.temperature_2m_max[i])}°</span> / <span class="lo">${r0(D.temperature_2m_min[i])}°</span></div>
+      <div class="dwind" title="Highest freezing level of the day">0° ${fHi == null ? '–' : fHi <= 0 ? 'at surface' : `at ${Math.round(fHi / 10) * 10} m`}</div>
       <div class="dwind">💨 ${r0(D.wind_speed_10m_max[i])} km/h</div>
     </div>`;
   }).join('');
 }
 
-function renderHourly(H, i0) {
-  const n = Math.min(72, H.time.length - i0);
-  const colW = 14, padL = 30, padR = 30, top = 18, h = 200, bottom = 34;
-  const W = padL + padR + n * colW, plotH = h - top - bottom;
-  const snow = H.snowfall.slice(i0, i0 + n);
-  const temp = H.temperature_2m.slice(i0, i0 + n);
-  const smax = Math.max(1, Math.ceil(Math.max(...snow)));
-  const tmin = Math.floor(Math.min(...temp) - 1), tmax = Math.ceil(Math.max(...temp) + 1);
-  const ys = (v) => top + plotH - (v / smax) * plotH;
-  const yt = (v) => top + plotH - ((v - tmin) / (tmax - tmin)) * plotH;
-  let g = '';
-  // zero-degree line
-  if (tmin < 0 && tmax > 0) g += `<line x1="${padL}" x2="${W - padR}" y1="${yt(0)}" y2="${yt(0)}" stroke="#ffb36b" stroke-opacity=".25" stroke-dasharray="3 4"/>`;
-  for (let k = 0; k < n; k++) {
-    const t = H.time[i0 + k];
-    const hr = Number(t.slice(11, 13));
-    const x = padL + k * colW;
-    if (hr === 0) {
-      const dd = parseYMD(t.slice(0, 10));
-      g += `<line x1="${x}" x2="${x}" y1="${top - 6}" y2="${h - bottom}" stroke="#24476f"/>`;
-      g += `<text x="${x + 4}" y="${top - 6}" style="fill:${inTrip(t.slice(0, 10)) ? 'var(--trip)' : 'var(--text)'};font-weight:600">${DAY[dd.dow]} ${dd.d}</text>`;
-    }
-    if (hr % 6 === 0) g += `<text x="${x + colW / 2}" y="${h - bottom + 14}" text-anchor="middle">${pad(hr)}</text>`;
-    const s = snow[k] || 0;
-    if (s > 0) g += `<rect x="${x + 2}" y="${ys(s)}" width="${colW - 4}" height="${top + plotH - ys(s)}" rx="2" fill="#b9e2ff"><title>${t.slice(11)} · ${r1(s)} cm</title></rect>`;
-  }
-  const path = temp.map((v, k) => `${k ? 'L' : 'M'}${padL + k * colW + colW / 2},${yt(v)}`).join('');
-  g += `<path d="${path}" fill="none" stroke="#ffb36b" stroke-width="2" stroke-linejoin="round"/>`;
-  // axes labels
-  g += `<text x="${padL - 6}" y="${top + 4}" text-anchor="end">${smax}</text><text x="${padL - 6}" y="${top + plotH}" text-anchor="end">0</text>`;
-  g += `<text x="${W - padR + 6}" y="${yt(tmax) + 4}" style="fill:#ffb36b">${tmax}°</text><text x="${W - padR + 6}" y="${yt(tmin)}" style="fill:#ffb36b">${tmin}°</text>`;
-  const total = sum(snow);
-  g += `<text x="${padL}" y="${h - 4}">Total ${r0(total)} cm over ${n} h · times JST</text>`;
-  $('#hourly-chart').innerHTML = `<svg width="100%" style="min-width:${W}px;max-height:260px" viewBox="0 0 ${W} ${h}" role="img" aria-label="Hourly snowfall and temperature">${g}</svg>`;
+// ---------- mountain forecast (snow / rain / freezing level) ----------
+// Open-Meteo's `rain` and `showers` don't separate cleanly from snow (snow showers count as showers),
+// so take rain as whatever precipitation isn't snow. Open-Meteo uses 0.7 cm of snow per mm of water.
+function rainMm(precip, snow) {
+  const r = (precip || 0) - (snow || 0) / 0.7;
+  return r < (snow > 0 ? 0.15 : 0.05) ? 0 : r; // small remainders next to snow are rounding
 }
+// 'snow' | 'rain' | 'mix' | null, judged by each one's share of the water.
+function precipKind(snow, rain) {
+  const water = snow / 0.7 + rain;
+  if (water < 0.1) return null;
+  const share = rain / water;
+  return share < 0.2 ? 'snow' : share > 0.8 ? 'rain' : 'mix';
+}
+// The freezing level belongs to the air mass, not to the chosen elevation, so always use one source.
+const freezeHours = () => (state.om.top || state.om[state.elev]).hourly;
+const ELEV_NAME = { top: 'Top', mid: 'Mid', base: 'Base' };
+
+function forecastBlocks(H, i0, range) {
+  const out = [];
+  const hourAt = (i) => Number(H.time[i].slice(11, 13));
+  let s = i0;
+  if (range === '3h') while (s > 0 && hourAt(s) % 3) s--;
+  else while (s > 0 && ![6, 12, 18].includes(hourAt(s))) s--;
+  const count = range === '3h' ? 24 : 21;
+  while (out.length < count) {
+    const h = hourAt(s);
+    const len = range === '3h' ? 3 : h === 18 ? 12 : 6;
+    if (s + len >= H.time.length || H.temperature_2m[s + len] == null) break;
+    out.push({
+      s, e: s + len, date: H.time[s].slice(0, 10), hour: h,
+      label: range === '3h' ? pad(h) : h === 6 ? 'AM' : h === 12 ? 'PM' : 'Night',
+      span: `${pad(h)}–${pad((h + len) % 24)}`,
+    });
+    s += len;
+  }
+  return out;
+}
+function blockStats(H, b) {
+  // Precipitation at hour T covers the hour before it, so a block's total runs from s+1 to e.
+  let snow = 0, rain = 0;
+  for (let i = b.s + 1; i <= b.e; i++) { snow += H.snowfall[i] || 0; rain += rainMm(H.precipitation[i], H.snowfall[i]); }
+  const inBlock = (k) => H[k].slice(b.s, b.e).filter((v) => v != null);
+  const wind = inBlock('wind_speed_10m');
+  const wMax = Math.max(...wind);
+  return {
+    snow, rain, kind: precipKind(snow, rain),
+    hi: Math.max(...inBlock('temperature_2m')), lo: Math.min(...inBlock('temperature_2m')),
+    feels: Math.min(...inBlock('apparent_temperature')),
+    wind: wMax, gust: Math.max(...inBlock('wind_gusts_10m')),
+    dir: H.wind_direction_10m[b.s + H.wind_speed_10m.slice(b.s, b.e).indexOf(wMax)],
+  };
+}
+function blockIcon(H, b, st) {
+  const perHour = st.snow / (b.e - b.s);
+  if (st.kind === 'mix') return ['🌨️', 'Snow and rain mixed'];
+  if (st.kind === 'rain') return ['🌧️', 'Rain'];
+  if (st.kind === 'snow') return perHour >= 1 ? ['❄️', 'Heavy snow'] : perHour >= 0.3 ? ['🌨️', 'Snow'] : ['🌨️', 'Light snow'];
+  // Dry block: the most common sky condition.
+  const n = {};
+  for (const c of H.weather_code.slice(b.s, b.e)) if (c != null && c < 50) n[c] = (n[c] || 0) + 1;
+  const code = Number(Object.keys(n).sort((x, y) => n[y] - n[x])[0] ?? 3);
+  const [ic, text] = wmo(code);
+  return [(b.hour >= 18 || b.hour < 6) && code <= 1 ? '🌙' : ic, text];
+}
+const COMPASS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const compass = (d) => (d == null ? '' : COMPASS[Math.round(d / 45) % 8]);
+const amount = (v) => (v < 0.05 ? '–' : v < 10 ? r1(v) : r0(v));
+
+const chart = { range: '3h', sel: 0, width: 0, select: null };
+function renderMountain() {
+  const H = state.om[state.elev]?.hourly;
+  const box = $('#hourly-chart');
+  if (!H) return;
+  const nowKey = jstHourStr();
+  const i0 = Math.max(0, H.time.findIndex((t) => t >= nowKey));
+  const blocks = forecastBlocks(H, i0, chart.range);
+  if (!blocks.length) { box.innerHTML = '<p class="muted">No forecast available.</p>'; return; }
+  const F = freezeHours().freezing_level_height;
+  const elevs = ['top', 'mid', 'base'].filter((e) => state.om[e]);
+  for (const b of blocks) {
+    b.at = Object.fromEntries(elevs.map((e) => [e, blockStats(state.om[e].hourly, b)]));
+    b.st = b.at[state.elev];
+    b.icon = blockIcon(H, b, b.st);
+    const f = F.slice(b.s, b.e + 1).filter((v) => v != null);
+    b.fLo = f.length ? Math.min(...f) : null;
+    b.fHi = f.length ? Math.max(...f) : null;
+  }
+
+  // layout
+  const labelW = 66;
+  chart.width = box.clientWidth;
+  const n = blocks.length;
+  const cw = Math.max(44, Math.floor((chart.width - labelW) / n));
+  const W = cw * n;
+  const Y = { day: 14, time: 33, icon: 58, wind: 84, snow: 148, rain: 196, hi: 220, lo: 240, freeze: 266, top: 280, bottom: 490 };
+  const height = Y.bottom + 2;
+  const fMax = Math.max(0, ...blocks.map((b) => b.fHi ?? 0));
+  const yMax = Math.min(3000, Math.max(1500, Math.ceil((fMax + 100) / 500) * 500));
+  const ya = (m) => Y.bottom - (Math.min(yMax, Math.max(0, m)) / yMax) * (Y.bottom - Y.top);
+  const snowMax = Math.max(3, ...blocks.map((b) => b.st.snow));
+  const rainMax = Math.max(3, ...blocks.map((b) => b.st.rain));
+
+  let g = `<defs>
+    <pattern id="p-snow" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="2.2" cy="2.2" r="1.5" fill="var(--snow)"/><circle cx="6.7" cy="6.7" r="1.5" fill="var(--snow)"/></pattern>
+    <pattern id="p-rain" width="6" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(20)"><line x1="3" x2="3" y1="1" y2="7" stroke="var(--rain)" stroke-width="2" stroke-linecap="round"/></pattern>
+    <pattern id="p-mix" width="14" height="12" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="6" r="1.6" fill="var(--snow)"/><line x1="11" x2="9" y1="2" y2="9" stroke="var(--rain)" stroke-width="2" stroke-linecap="round"/></pattern>
+    <clipPath id="alt-clip"><rect x="0" y="${Y.top}" width="${W}" height="${Y.bottom - Y.top}"/></clipPath>
+  </defs>`;
+  g += `<rect id="col-hi" y="0" width="${cw}" height="${height}" fill="#fff" fill-opacity=".07"/>`;
+
+  // altitude panel: mountain, above-zero air, then what falls at each elevation
+  g += `<rect x="0" y="${Y.top}" width="${W}" height="${Y.bottom - Y.top}" fill="#0d1d33" fill-opacity=".6"/>`;
+  const ridge = [[0, 420], [60, 610], [110, 540], [190, 860], [230, 800], [300, ELEV.top], [350, 900], [390, 960], [470, 600], [520, 680], [600, 420]];
+  let hill = `M0,${Y.bottom}`;
+  for (let x = 0; x < W; x += 600) hill += ridge.map(([dx, m]) => `L${x + dx},${ya(m).toFixed(1)}`).join('');
+  g += `<g clip-path="url(#alt-clip)"><path d="${hill}V${Y.bottom}Z" fill="#1d3c62" fill-opacity=".75"/>`;
+  const pts = [];
+  blocks.forEach((b, k) => {
+    for (let i = b.s; i < b.e + (k === n - 1 ? 1 : 0); i++) if (F[i] != null) pts.push([(k + (i - b.s) / (b.e - b.s)) * cw, ya(F[i])]);
+  });
+  const line = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join('');
+  if (pts.length) g += `<path d="${line}L${pts.at(-1)[0]},${Y.bottom}L${pts[0][0]},${Y.bottom}Z" fill="var(--temp)" fill-opacity=".16"/>`;
+  const BAND = { top: [(ELEV.top + ELEV.mid) / 2, ELEV.top + 130], mid: [(ELEV.mid + ELEV.base) / 2, (ELEV.top + ELEV.mid) / 2], base: [0, (ELEV.mid + ELEV.base) / 2] };
+  blocks.forEach((b, k) => elevs.forEach((e) => {
+    const s = b.at[e];
+    if (!s.kind) return;
+    const perHour = (s.snow / 0.7 + s.rain) / (b.e - b.s);
+    const [lo, hi] = BAND[e];
+    g += `<rect x="${k * cw + 3}" y="${ya(hi) + 1}" width="${cw - 6}" height="${ya(lo) - ya(hi) - 2}" rx="3" fill="url(#p-${s.kind})" opacity="${Math.min(1, 0.45 + perHour * 0.5).toFixed(2)}"/>`;
+  }));
+  g += '</g>';
+  for (const e of ['top', 'mid', 'base']) {
+    const on = e === state.elev;
+    g += `<line x1="0" x2="${W}" y1="${ya(ELEV[e])}" y2="${ya(ELEV[e])}" stroke="${on ? 'var(--text)' : 'var(--line)'}" stroke-opacity="${on ? 0.55 : 1}"/>`;
+  }
+  for (let m = 1500; m < yMax; m += 500) g += `<line x1="0" x2="${W}" y1="${ya(m)}" y2="${ya(m)}" stroke="var(--line)" stroke-opacity=".6"/>`;
+  if (pts.length) g += `<path d="${line}" fill="none" stroke="var(--temp)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+  // rows
+  g += `<line x1="0" x2="${W}" y1="${Y.snow}" y2="${Y.snow}" stroke="var(--line)"/><line x1="0" x2="${W}" y1="${Y.rain}" y2="${Y.rain}" stroke="var(--line)"/>`;
+  const tint = (t) => (t > 0 ? `rgba(255,179,107,${Math.min(0.6, 0.2 + t / 15)})` : `rgba(57,135,229,${Math.min(0.6, 0.08 - t / 40)})`);
+  const bar = (x, base, h, fill) => { const w = Math.min(24, cw - 16), r = Math.min(4, h); return `<path d="M${x - w / 2},${base}v${-(h - r)}q0,${-r} ${r},${-r}h${w - 2 * r}q${r},0 ${r},${r}v${h - r}z" fill="${fill}"/>`; };
+  blocks.forEach((b, k) => {
+    const x0 = k * cw, x = x0 + cw / 2, s = b.st;
+    if (!k || b.date !== blocks[k - 1].date) {
+      const p = parseYMD(b.date);
+      const days = blocks.filter((o) => o.date === b.date).length;
+      if (k) g += `<line x1="${x0}" x2="${x0}" y1="0" y2="${height}" stroke="var(--line)"/>`;
+      g += `<text x="${x0 + 6}" y="${Y.day}" class="day-t ${inTrip(b.date) ? 'trip-t' : ''}">${DAY[p.dow]} ${p.d}${days > 1 ? ' ' + MON[p.m - 1] : ''}</text>`;
+    }
+    g += `<text x="${x}" y="${Y.time}" text-anchor="middle">${b.label}</text>`;
+    g += `<text x="${x}" y="${Y.icon}" text-anchor="middle" class="ic-t">${b.icon[0]}</text>`;
+    if (s.dir != null) g += `<path transform="translate(${x - 11},${Y.wind - 4}) rotate(${Math.round(s.dir + 180)})" d="M0,-6L4,5L0,2.5L-4,5Z" fill="var(--muted)"/>`;
+    g += `<text x="${x - 2}" y="${Y.wind}" class="val ${s.wind >= 40 ? 'strong' : ''}">${r0(s.wind)}</text>`;
+    for (const [v, max, base, room, fill] of [[s.snow, snowMax, Y.snow, 36, 'var(--snow)'], [s.rain, rainMax, Y.rain, 24, 'var(--rain)']]) {
+      const h = v < 0.05 ? 0 : Math.max(2, (v / max) * room);
+      if (h) g += bar(x, base, h, fill);
+      g += `<text x="${x}" y="${base - h - 5}" text-anchor="middle" class="${h ? 'val strong' : ''}">${amount(v)}</text>`;
+    }
+    g += `<rect x="${x0 + 1}" y="${Y.hi - 14}" width="${cw - 2}" height="19" rx="3" fill="${tint(s.hi)}"/><text x="${x}" y="${Y.hi}" text-anchor="middle" class="val">${r0(s.hi)}°</text>`;
+    g += `<rect x="${x0 + 1}" y="${Y.lo - 14}" width="${cw - 2}" height="19" rx="3" fill="${tint(s.feels)}"/><text x="${x}" y="${Y.lo}" text-anchor="middle" class="val">${r0(s.feels)}°</text>`;
+    g += `<text x="${x}" y="${Y.freeze}" text-anchor="middle" class="${b.fHi > 0 ? 'val' : ''}">${b.fHi > 0 ? Math.round(b.fHi / 10) * 10 : '–'}</text>`;
+    for (const e of elevs) {
+      const y = ya(ELEV[e]);
+      g += `<rect x="${x - 15}" y="${y - 8}" width="30" height="16" rx="4" fill="#0b1726" fill-opacity=".88"/><text x="${x}" y="${y + 4}" text-anchor="middle" class="val">${r0(b.at[e].hi)}°</text>`;
+    }
+  });
+
+  // fixed labels on the left
+  const lab = (y, t, sub = '', on = false) => `<text x="0" y="${y}" class="${on ? 'val strong' : ''}">${t}${sub ? `<tspan class="sub"> ${sub}</tspan>` : ''}</text>`;
+  let l = lab(Y.wind, 'Wind', 'km/h') + lab(Y.snow - 5, 'Snow', 'cm') + lab(Y.rain - 5, 'Rain', 'mm') + lab(Y.hi, 'High', '°C') + lab(Y.lo, 'Feels', '°C') + lab(Y.freeze, '0° level', 'm');
+  for (const e of ['top', 'mid', 'base']) l += lab(ya(ELEV[e]) + 4, ELEV_NAME[e], `${ELEV[e]} m`, e === state.elev);
+  for (let m = 1500; m < yMax; m += 500) l += lab(ya(m) + 4, '', `${m} m`);
+
+  const scroll = $('.mt-scroll', box)?.scrollLeft || 0;
+  box.innerHTML = `<div class="mt"><svg class="mt-labels" width="${labelW}" height="${height}" aria-hidden="true">${l}</svg>
+    <div class="mt-scroll" tabindex="0" role="group" aria-label="Mountain forecast. Use the left and right arrow keys to move between periods."><svg width="${W}" height="${height}" aria-hidden="true">${g}</svg></div></div>
+    <div class="mt-read" aria-live="polite"></div>`;
+  const sc = $('.mt-scroll', box);
+  sc.scrollLeft = scroll;
+
+  chart.select = (k, reveal) => {
+    chart.sel = k = Math.max(0, Math.min(n - 1, k));
+    $('#col-hi').setAttribute('x', k * cw);
+    const b = blocks[k], s = b.st, p = parseYMD(b.date);
+    const kinds = elevs.map((e) => {
+      const a = b.at[e];
+      const t = [a.snow >= 0.05 ? `${amount(a.snow)} cm snow` : '', a.rain >= 0.05 ? `${amount(a.rain)} mm rain` : ''].filter(Boolean).join(' + ') || 'dry';
+      return `<span>${ELEV_NAME[e]} <b>${t}</b>, ${r0(a.lo)} to ${r0(a.hi)}°</span>`;
+    }).join('');
+    const fz = b.fHi == null ? 'no data' : b.fHi <= 0 ? 'below sea level' : `${Math.max(0, Math.round(b.fLo / 10) * 10)}–${Math.round(b.fHi / 10) * 10} m`;
+    $('.mt-read', box).innerHTML = `<span><b>${DAY[p.dow]} ${p.d}, ${b.span}</b> ${b.icon[1]}</span>${kinds}<span>0° level <b>${fz}</b></span><span>Wind <b>${compass(s.dir)} ${r0(s.wind)}</b>, gusts ${r0(s.gust)} km/h</span>`;
+    if (reveal) {
+      if (k * cw < sc.scrollLeft) sc.scrollLeft = k * cw;
+      else if ((k + 1) * cw > sc.scrollLeft + sc.clientWidth) sc.scrollLeft = (k + 1) * cw - sc.clientWidth;
+    }
+  };
+  const pick = (ev) => chart.select(Math.floor((ev.clientX - sc.firstElementChild.getBoundingClientRect().left) / cw));
+  sc.addEventListener('pointermove', (ev) => { if (ev.pointerType === 'mouse') pick(ev); });
+  sc.addEventListener('click', pick);
+  sc.addEventListener('keydown', (ev) => {
+    const d = { ArrowLeft: -1, ArrowRight: 1 }[ev.key];
+    if (d) { ev.preventDefault(); chart.select(chart.sel + d, true); }
+  });
+  chart.select(chart.sel);
+}
+$$('#range-seg button').forEach((b) => b.addEventListener('click', () => {
+  chart.range = b.dataset.range;
+  chart.sel = 0;
+  $$('#range-seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  const sc = $('#hourly-chart .mt-scroll');
+  if (sc) sc.scrollLeft = 0;
+  renderMountain();
+}));
+new ResizeObserver(() => {
+  const w = $('#hourly-chart').clientWidth;
+  if (w && w !== chart.width) renderMountain();
+}).observe($('#hourly-chart'));
 
 function renderModels() {
   const d = state.models;
@@ -430,9 +631,17 @@ function showTab(name) {
 $$('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
 $$('#elev-seg button').forEach((b) => b.addEventListener('click', async () => {
-  state.elev = b.dataset.elev;
+  const elev = b.dataset.elev;
+  if (!state.om[elev]) {
+    limited = false;
+    try { await loadOM(elev); showStatus(''); } catch (e) {
+      // Stay on the current elevation, so its numbers aren't shown under another one's name.
+      showStatus(limited ? `${LIMIT_MSG}, so this elevation can't load yet. Try again within the hour.` : 'Could not load the forecast for this elevation.');
+      return;
+    }
+  }
+  state.elev = elev;
   $$('#elev-seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  if (!state.om[state.elev]) { try { await loadOM(state.elev); } catch (e) { showStatus('Could not load the forecast for this elevation.'); } }
   renderForecast();
   renderModelDepth();
 }));
@@ -446,7 +655,7 @@ function showStatus(msg) {
 async function loadAll() {
   const btn = $('#refresh');
   btn.classList.add('spin');
-  fromCache = false;
+  fallback = null; limited = false; savedAt = null;
   const errors = [];
   const tasks = [
     loadOM(state.elev).then(renderForecast),
@@ -460,8 +669,10 @@ async function loadAll() {
   renderForecast();
   state.lastLoad = Date.now();
   btn.classList.remove('spin');
-  $('#fc-updated').textContent = `Updated ${fmtTimeJST(new Date())}`;
-  if (!navigator.onLine || fromCache) showStatus(`Offline: showing the last saved data${errors.length ? ', and some sections couldn\'t load' : ''}.`);
+  $('#fc-updated').textContent = state.om[state.elev] ? `Updated ${fmtTimeJST(savedAt ? new Date(savedAt) : new Date())}` : '';
+  if (limited) showStatus(`${LIMIT_MSG}. ${state.om[state.elev] ? 'Showing the last saved forecast' : 'The forecast should be back within the hour'}.`);
+  else if (fallback === 'error') showStatus('A weather service had a problem. Showing the last saved data.');
+  else if (!navigator.onLine || fallback) showStatus(`Offline: showing the last saved data${errors.length ? ', and some sections couldn\'t load' : ''}.`);
   else if (errors.length) showStatus(`${errors.length} source${errors.length > 1 ? 's' : ''} didn't respond. Pull to refresh or tap ↻ to try again.`);
   else showStatus('');
 }

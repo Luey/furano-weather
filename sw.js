@@ -1,7 +1,9 @@
 // Furano Snow service worker.
 // App shell: network-first, cached copy used offline.
-// Weather data (JMA, Open-Meteo): network-first, falling back to the last saved copy when offline.
-const VERSION = 'v2';
+// Weather data (JMA, Open-Meteo): network-first, falling back to the last saved copy when offline or
+// when the service refuses (Open-Meteo has an hourly request limit). Open-Meteo copies under
+// 10 minutes old are reused without a request, which keeps reloads from using up that limit.
+const VERSION = 'v5';
 const SHELL = `shell-${VERSION}`;
 const DATA = 'data-v1';
 const SHELL_FILES = [
@@ -10,7 +12,7 @@ const SHELL_FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(SHELL).then((c) => c.addAll(SHELL_FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -24,6 +26,13 @@ self.addEventListener('activate', (e) => {
 async function trim(cache, max = 300) {
   const keys = await cache.keys();
   for (const k of keys.slice(0, Math.max(0, keys.length - max))) await cache.delete(k);
+}
+
+const FRESH_MS = 10 * 60 * 1000;
+async function withHeaders(res, extra) {
+  const headers = new Headers(res.headers);
+  for (const [k, v] of Object.entries(extra)) headers.set(k, v);
+  return new Response(await res.blob(), { status: res.status, statusText: res.statusText, headers });
 }
 
 const isData = (url) =>
@@ -43,16 +52,20 @@ self.addEventListener('fetch', (e) => {
     }
     e.respondWith((async () => {
       const cache = await caches.open(DATA);
+      const hit = await cache.match(req);
+      if (hit && url.hostname === 'api.open-meteo.com' && Date.now() - Number(hit.headers.get('x-saved-at')) < FRESH_MS) return hit;
       try {
         const res = await fetch(req);
-        if (res.ok) { await cache.put(req, res.clone()); trim(cache); }
+        if (res.ok) {
+          await cache.put(req, await withHeaders(res.clone(), { 'x-saved-at': String(Date.now()) }));
+          trim(cache);
+        } else if (hit && (res.status === 429 || res.status >= 500)) {
+          return withHeaders(hit, { 'x-sw-cache': res.status === 429 ? 'limited' : 'error' });
+        }
         return res;
       } catch (err) {
-        const hit = await cache.match(req, { ignoreSearch: false });
         if (!hit) throw err;
-        const headers = new Headers(hit.headers);
-        headers.set('x-sw-cache', '1');
-        return new Response(await hit.blob(), { status: hit.status, statusText: hit.statusText, headers });
+        return withHeaders(hit, { 'x-sw-cache': 'offline' });
       }
     })());
     return;
@@ -63,7 +76,7 @@ self.addEventListener('fetch', (e) => {
       const cache = await caches.open(SHELL);
       // Network-first so a new deploy shows up straight away; the cached copy is the offline fallback.
       try {
-        const r = await fetch(req);
+        const r = await fetch(req, { cache: 'no-cache' }); // skip the browser's own cache, or updates lag
         if (r.ok) cache.put(req, r.clone());
         return r;
       } catch {

@@ -53,8 +53,14 @@
       </div>
 
       <article class="card">
-        <header class="card-h"><h2>Next 72 hours</h2><span class="legend"><i class="lg-snow"></i>snow cm/h <i class="lg-temp"></i>temp °C</span></header>
-        <div id="hourly-chart" class="chart-scroll"><div class="skeleton tall"></div></div>
+        <header class="card-h wrap"><h2>Snow, rain and freezing level</h2>
+          <div class="seg small" id="range-seg" role="group" aria-label="Time range">
+            <button data-range="3h" aria-pressed="true">3 days</button>
+            <button data-range="day" aria-pressed="false">7 days</button>
+          </div>
+        </header>
+        <div class="legend mt-legend"><span><i class="lg-snow"></i>snow</span><span><i class="lg-rain"></i>rain</span><span><i class="lg-mix"></i>mixed</span><span><i class="lg-freeze"></i>freezing level (shaded: above 0 °C)</span></div>
+        <div id="hourly-chart"><div class="skeleton tall"></div></div>
       </article>
 
       <article class="card">
