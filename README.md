@@ -4,7 +4,7 @@ An installable web app (PWA) for Furano Ski Resort, Hokkaido. It works on deskto
 
 - **Forecast**: current conditions and a 16-day outlook for the top (1074 m), mid and base, a mountain chart showing the freezing level and where snow turns to rain (3 or 7 days), plus snowfall from the JMA, ECMWF, GFS and ICON models side by side, and JMA's official forecast for the Kamikawa region.
 - **Snow depth**: live JMA AMeDAS snow depth for Furano, Biei and Ikutora, a 72-hour chart, modelled snowpack on the mountain, and the summit snow-stake camera.
-- **Webcams**: the resort's official ropeway-summit and snow-stake cameras.
+- **Webcams**: the resort's official ropeway-summit and snow-stake cameras, the Panomax panorama of the Furano zone, and Rhythm Japan's street camera in Kitanomine.
 - **Sources**: links to snow-forecast.com, SnowJapan, SnowStash and JMA, plus your trip dates (trip days are highlighted).
 
 It's all static files with no build step and no backend. Data comes straight from the browser:
