@@ -1,4 +1,5 @@
 import { TELOPS } from './jma-codes.js';
+import { metUrl, metToOpenMeteo } from './met.js';
 
 // ---------- config ----------
 const RESORT = { lat: 43.330, lon: 142.350 };
@@ -47,14 +48,18 @@ const ago = (d) => {
   return h < 48 ? `${h} h ago` : `${Math.round(h / 24)} days ago`;
 };
 
-// What went wrong during a load: 'offline', 'limited' (Open-Meteo's hourly cap) or 'error',
+// What went wrong during a load: 'offline', 'limited' (Open-Meteo's request cap) or 'error',
 // set when the service worker had to fall back to a saved copy.
 let fallback = null;
 let limited = false;
+let retryAt = null; // when Open-Meteo says the cap lifts
 let savedAt = null; // age of the oldest Open-Meteo copy in use
 async function get(url) {
-  const res = await fetch(url, { cache: 'no-cache' });
+  // MET Norway asks clients to honour its Expires header, so let the browser cache do its job there.
+  const res = await fetch(url, { cache: url.includes('api.met.no') ? 'default' : 'no-cache' });
   if (res.status === 429) limited = true;
+  const wait = Number(res.headers.get('x-retry-after') || (res.status === 429 && res.headers.get('retry-after')));
+  if (wait) retryAt = new Date(Date.now() + wait * 1000);
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   const c = res.headers.get('x-sw-cache');
   if (c) fallback = fallback === 'offline' ? fallback : c;
@@ -65,7 +70,8 @@ async function get(url) {
 }
 const getJSON = async (url) => (await get(url)).json();
 const getText = async (url) => (await get(url)).text();
-const LIMIT_MSG = "Open-Meteo's hourly request limit has been reached";
+// Open-Meteo's cap is per internet connection, so other devices or apps on it count too.
+const limitMsg = () => `Open-Meteo's request limit for this internet connection is used up${retryAt ? ` until about ${retryAt.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} your time` : ''}`;
 
 // ---------- weather codes ----------
 // Open-Meteo uses WMO codes.
@@ -126,7 +132,7 @@ function renderTripLine() {
 }
 
 // ---------- state ----------
-const state = { elev: 'top', om: {}, models: null, jma: null, amedas: null, lastLoad: 0 };
+const state = { elev: 'top', om: {}, source: 'om', models: null, jma: null, amedas: null, lastLoad: 0 };
 
 // ---------- Open-Meteo ----------
 function omUrl(elev) {
@@ -138,9 +144,34 @@ function omUrl(elev) {
   });
   return `https://api.open-meteo.com/v1/forecast?${p}`;
 }
-async function loadOM(elev) {
-  state.om[elev] = await getJSON(omUrl(elev));
-  return state.om[elev];
+const ELEVS = Object.keys(ELEV);
+const STALE_MS = 6 * 3600e3;
+// All elevations come from one source at a time: the mountain chart lines them up hour by hour.
+async function loadForecast() {
+  const om = await Promise.allSettled(ELEVS.map(async (e) => {
+    const res = await get(omUrl(e));
+    return { data: await res.json(), saved: res.headers.get('x-sw-cache') ? Number(res.headers.get('x-saved-at')) : Date.now() };
+  }));
+  if (om.every((r) => r.status === 'fulfilled' && Date.now() - r.value.saved < STALE_MS)) {
+    ELEVS.forEach((e, i) => { state.om[e] = om[i].value.data; });
+    state.source = 'om';
+    return;
+  }
+  try {
+    const met = await Promise.all(ELEVS.map((e) => getJSON(metUrl(RESORT.lat, RESORT.lon, ELEV[e]))));
+    ELEVS.forEach((e, i) => { state.om[e] = metToOpenMeteo(met[i]); });
+    state.source = 'met';
+  } catch (err) {
+    console.error(err);
+    // No backup either: use whatever saved copies cover the same days.
+    const got = om.map((r) => (r.status === 'fulfilled' ? r.value.data : null));
+    const ref = got[ELEVS.indexOf(state.elev)] || got.find(Boolean);
+    if (!ref) { if (Object.keys(state.om).length) return; throw om[0].reason; }
+    state.om = {};
+    ELEVS.forEach((e, i) => { if (got[i]?.hourly.time[0] === ref.hourly.time[0]) state.om[e] = got[i]; });
+    if (!state.om[state.elev]) setElev(Object.keys(state.om)[0]);
+    state.source = 'om';
+  }
 }
 async function loadModels() {
   const p = new URLSearchParams({
@@ -181,7 +212,10 @@ function renderForecast() {
   // summary
   const next24 = sum(H.snowfall.slice(i0, i0 + 24));
   const next72 = sum(H.snowfall.slice(i0, i0 + 72));
-  const past48 = sum(H.snowfall.slice(Math.max(0, i0 - 48), i0));
+  const past = H.snowfall.slice(Math.max(0, i0 - 48), i0);
+  const past48 = past.filter((v) => v != null).length > 40 ? sum(past) : null; // the backup has no past hours
+  $('#outlook-title').textContent = state.source === 'met' ? '9-day outlook' : '16-day outlook';
+  $('#outlook-src').textContent = state.source === 'met' ? 'MET Norway (backup source)' : 'Open-Meteo best-match blend';
   const today = jstDateStr();
   const tripIdx = D.time.map((t, i) => (inTrip(t) ? i : -1)).filter((i) => i >= 0);
   const tripSnow = sum(tripIdx.map((i) => D.snowfall_sum[i]));
@@ -192,7 +226,7 @@ function renderForecast() {
   else { verdict = next72 > 3 ? `🌨️ Light top-ups: ${r1(next72)} cm over 3 days` : '😎 Mostly dry for the next 3 days'; cls = 'meh'; }
   const tripNote = tripIdx.length
     ? `<p class="small" style="margin:10px 0 0"><b style="color:var(--trip)">Trip days in range:</b> ${tripIdx.length} days, ${r0(tripSnow)} cm forecast</p>`
-    : `<p class="muted small" style="margin:10px 0 0">Your trip dates aren't within the 16-day forecast yet.</p>`;
+    : `<p class="muted small" style="margin:10px 0 0">Your trip dates aren't within the forecast yet.</p>`;
   $('#summary-card').innerHTML = `
     <header class="card-h"><h2>Snowfall</h2><span class="muted small">${ELEV[state.elev]} m</span></header>
     <div class="sum-grid">
@@ -287,7 +321,7 @@ function blockStats(H, b) {
     snow, rain, kind: precipKind(snow, rain),
     hi: Math.max(...inBlock('temperature_2m')), lo: Math.min(...inBlock('temperature_2m')),
     feels: Math.min(...inBlock('apparent_temperature')),
-    wind: wMax, gust: Math.max(...inBlock('wind_gusts_10m')),
+    wind: wMax, gust: H.wind_gusts_10m.slice(b.s, b.e).reduce((m, v) => (v == null ? m : Math.max(m ?? v, v)), null),
     dir: H.wind_direction_10m[b.s + H.wind_speed_10m.slice(b.s, b.e).indexOf(wMax)],
   };
 }
@@ -430,7 +464,7 @@ function renderMountain() {
       return `<span>${ELEV_NAME[e]} <b>${t}</b>, ${r0(a.lo)} to ${r0(a.hi)}°</span>`;
     }).join('');
     const fz = b.fHi == null ? 'no data' : b.fHi <= 0 ? 'below sea level' : `${Math.max(0, Math.round(b.fLo / 10) * 10)}–${Math.round(b.fHi / 10) * 10} m`;
-    $('.mt-read', box).innerHTML = `<span><b>${DAY[p.dow]} ${p.d}, ${b.span}</b> ${b.icon[1]}</span>${kinds}<span>0° level <b>${fz}</b></span><span>Wind <b>${compass(s.dir)} ${r0(s.wind)}</b>, gusts ${r0(s.gust)} km/h</span>`;
+    $('.mt-read', box).innerHTML = `<span><b>${DAY[p.dow]} ${p.d}, ${b.span}</b> ${b.icon[1]}</span>${kinds}<span>0° level <b>${fz}</b></span><span>Wind <b>${compass(s.dir)} ${r0(s.wind)}</b> km/h${s.gust == null ? '' : `, gusts ${r0(s.gust)}`}</span>`;
     if (reveal) {
       if (k * cw < sc.scrollLeft) sc.scrollLeft = k * cw;
       else if ((k + 1) * cw > sc.scrollLeft + sc.clientWidth) sc.scrollLeft = (k + 1) * cw - sc.clientWidth;
@@ -460,7 +494,10 @@ new ResizeObserver(() => {
 
 function renderModels() {
   const d = state.models;
-  if (!d) return;
+  if (!d) {
+    if (state.lastLoad) $('#models').innerHTML = '<p class="muted small">The model comparison comes from Open-Meteo, which isn\'t available right now.</p>';
+    return;
+  }
   const days = d.daily.time.slice(0, 8);
   const heat = (v) => (v == null ? '' : `background: rgba(185,226,255,${Math.min(0.75, v / 25)}); color:${v > 12 ? '#0b1726' : 'inherit'}`);
   const rows = MODELS.map(([k, name]) => {
@@ -472,6 +509,10 @@ function renderModels() {
 }
 
 function renderModelDepth() {
+  if (!ELEVS.some((e) => state.om[e]?.hourly.snow_depth.some((v) => v != null))) {
+    $('#model-depth').innerHTML = '<p class="muted small">The snowpack estimate comes from Open-Meteo, which isn\'t available right now. The measured depths above are unaffected.</p>';
+    return;
+  }
   const parts = ['top', 'mid', 'base'].filter((e) => state.om[e]).map((e) => {
     const H = state.om[e].hourly;
     let i = H.time.indexOf(jstHourStr()); if (i < 0) i = 48;
@@ -630,18 +671,14 @@ function showTab(name) {
 }
 $$('.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
 
-$$('#elev-seg button').forEach((b) => b.addEventListener('click', async () => {
-  const elev = b.dataset.elev;
-  if (!state.om[elev]) {
-    limited = false;
-    try { await loadOM(elev); showStatus(''); } catch (e) {
-      // Stay on the current elevation, so its numbers aren't shown under another one's name.
-      showStatus(limited ? `${LIMIT_MSG}, so this elevation can't load yet. Try again within the hour.` : 'Could not load the forecast for this elevation.');
-      return;
-    }
-  }
+function setElev(elev) {
   state.elev = elev;
-  $$('#elev-seg button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  $$('#elev-seg button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.elev === elev)));
+}
+$$('#elev-seg button').forEach((b) => b.addEventListener('click', () => {
+  // Stay put if this elevation has no data, so numbers aren't shown under another one's name.
+  if (!state.om[b.dataset.elev]) { showStatus('No forecast for this elevation yet. Tap ↻ to try again.'); return; }
+  setElev(b.dataset.elev);
   renderForecast();
   renderModelDepth();
 }));
@@ -655,25 +692,27 @@ function showStatus(msg) {
 async function loadAll() {
   const btn = $('#refresh');
   btn.classList.add('spin');
-  fallback = null; limited = false; savedAt = null;
+  fallback = null; limited = false; savedAt = null; retryAt = null;
   const errors = [];
   const tasks = [
-    loadOM(state.elev).then(renderForecast),
-    ...['top', 'mid', 'base'].filter((e) => e !== state.elev).map((e) => loadOM(e)),
-    loadModels().then(renderModels),
+    loadForecast().then(renderForecast),
+    loadModels(),
     loadJMA().then(renderJMA),
     loadAmedas().then(renderAmedas),
   ].map((p) => p.catch((e) => { console.error(e); errors.push(e); }));
   await Promise.all(tasks);
+  state.lastLoad = Date.now();
+  renderModels();
   renderModelDepth();
   renderForecast();
-  state.lastLoad = Date.now();
   btn.classList.remove('spin');
-  $('#fc-updated').textContent = state.om[state.elev] ? `Updated ${fmtTimeJST(savedAt ? new Date(savedAt) : new Date())}` : '';
-  if (limited) showStatus(`${LIMIT_MSG}. ${state.om[state.elev] ? 'Showing the last saved forecast' : 'The forecast should be back within the hour'}.`);
+  $('#fc-updated').textContent = state.om[state.elev] ? `Updated ${fmtTimeJST(savedAt && state.source === 'om' ? new Date(savedAt) : new Date())}` : '';
+  const have = state.om[state.elev];
+  if (have && state.source === 'met' && navigator.onLine) showStatus(`${limited ? limitMsg() : "Open-Meteo isn't responding"}. Using MET Norway's forecast instead, which has less detail.`);
+  else if (limited) showStatus(`${limitMsg()}. ${have ? 'Showing the last saved forecast.' : "The backup forecast didn't load either. Tap ↻ to try again."}`);
   else if (fallback === 'error') showStatus('A weather service had a problem. Showing the last saved data.');
   else if (!navigator.onLine || fallback) showStatus(`Offline: showing the last saved data${errors.length ? ', and some sections couldn\'t load' : ''}.`);
-  else if (errors.length) showStatus(`${errors.length} source${errors.length > 1 ? 's' : ''} didn't respond. Pull to refresh or tap ↻ to try again.`);
+  else if (errors.length) showStatus(`${errors.length} source${errors.length > 1 ? 's' : ''} didn't respond. Tap ↻ to try again.`);
   else showStatus('');
 }
 $('#refresh').addEventListener('click', () => loadAll());

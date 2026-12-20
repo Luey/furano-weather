@@ -8,7 +8,8 @@ An installable web app (PWA) for Furano Ski Resort, Hokkaido. It works on deskto
 - **Sources**: links to snow-forecast.com, SnowJapan, SnowStash and JMA, plus your trip dates (trip days are highlighted).
 
 It's all static files with no build step and no backend. Data comes straight from the browser:
-JMA (`www.jma.go.jp/bosai/…`) and Open-Meteo, both of which allow cross-origin requests. snow-forecast.com,
+JMA (`www.jma.go.jp/bosai/…`) and Open-Meteo, with MET Norway (`met.js`) as the backup
+when Open-Meteo is down or its per-connection request limit is used up. All three allow cross-origin requests. snow-forecast.com,
 SnowJapan and SnowStash block other sites from reading their data, so the app links to them instead.
 The service worker keeps the last-loaded data for offline use, which helps on the lift with no signal.
 

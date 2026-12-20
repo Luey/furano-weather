@@ -1,13 +1,13 @@
 // Furano Snow service worker.
 // App shell: network-first, cached copy used offline.
 // Weather data (JMA, Open-Meteo): network-first, falling back to the last saved copy when offline or
-// when the service refuses (Open-Meteo has an hourly request limit). Open-Meteo copies under
-// 10 minutes old are reused without a request, which keeps reloads from using up that limit.
-const VERSION = 'v5';
+// when the service refuses (Open-Meteo has hourly and daily request limits). Open-Meteo copies under
+// an hour old are reused without a request, which keeps reloads from using up that limit.
+const VERSION = 'v6';
 const SHELL = `shell-${VERSION}`;
 const DATA = 'data-v1';
 const SHELL_FILES = [
-  './', 'index.html', 'styles.css', 'app.js', 'jma-codes.js', 'manifest.webmanifest',
+  './', 'index.html', 'styles.css', 'app.js', 'jma-codes.js', 'met.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
 ];
 
@@ -28,7 +28,7 @@ async function trim(cache, max = 300) {
   for (const k of keys.slice(0, Math.max(0, keys.length - max))) await cache.delete(k);
 }
 
-const FRESH_MS = 10 * 60 * 1000;
+const FRESH_MS = 60 * 60 * 1000;
 async function withHeaders(res, extra) {
   const headers = new Headers(res.headers);
   for (const [k, v] of Object.entries(extra)) headers.set(k, v);
@@ -37,6 +37,7 @@ async function withHeaders(res, extra) {
 
 const isData = (url) =>
   url.hostname === 'api.open-meteo.com' ||
+  url.hostname === 'api.met.no' ||
   (url.hostname === 'www.jma.go.jp' && url.pathname.startsWith('/bosai/'));
 
 self.addEventListener('fetch', (e) => {
@@ -60,7 +61,7 @@ self.addEventListener('fetch', (e) => {
           await cache.put(req, await withHeaders(res.clone(), { 'x-saved-at': String(Date.now()) }));
           trim(cache);
         } else if (hit && (res.status === 429 || res.status >= 500)) {
-          return withHeaders(hit, { 'x-sw-cache': res.status === 429 ? 'limited' : 'error' });
+          return withHeaders(hit, { 'x-sw-cache': res.status === 429 ? 'limited' : 'error', 'x-retry-after': res.headers.get('retry-after') || '' });
         }
         return res;
       } catch (err) {

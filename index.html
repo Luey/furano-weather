@@ -64,7 +64,7 @@
       </article>
 
       <article class="card">
-        <header class="card-h"><h2>16-day outlook</h2><span class="muted small">Open-Meteo best-match blend</span></header>
+        <header class="card-h"><h2 id="outlook-title">16-day outlook</h2><span class="muted small" id="outlook-src">Open-Meteo best-match blend</span></header>
         <div id="daily" class="daily"><div class="skeleton tall"></div></div>
       </article>
 
@@ -171,7 +171,7 @@
             <li><a target="_blank" rel="noopener" href="https://www.jma.go.jp/bosai/amedas/#area_type=offices&area_code=012000&amdno=12626&format=table1h"><b>JMA AMeDAS Furano</b><span>Hourly observations, snow depth</span></a></li>
             <li><a target="_blank" rel="noopener" href="https://www.jma.go.jp/bosai/warning/#area_type=class20s&area_code=0122900&lang=en"><b>JMA warnings</b><span>Weather warnings for Furano (English)</span></a></li>
           </ul>
-          <p class="muted small">Where the data in this app comes from: JMA's public forecast and AMeDAS feeds, plus Open-Meteo for the numeric forecast (blend, JMA, ECMWF, GFS and ICON models). The summit webcams are the resort's own; the others are from Panomax and Rhythm Japan.</p>
+          <p class="muted small">Where the data in this app comes from: JMA's public forecast and AMeDAS feeds, plus Open-Meteo for the numeric forecast (blend, JMA, ECMWF, GFS and ICON models). If Open-Meteo isn't available, MET Norway's 9-day forecast fills in. The summit webcams are the resort's own; the others are from Panomax and Rhythm Japan.</p>
         </article>
         <article class="card">
           <header class="card-h"><h2>Trip</h2></header>
@@ -188,7 +188,7 @@
     </section>
   </main>
 
-  <footer class="foot muted small">Data: <a href="https://www.jma.go.jp/" target="_blank" rel="noopener">Japan Meteorological Agency</a> · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0) · Cameras: Furano Ski Resort, Panomax, Rhythm Japan</footer>
+  <footer class="foot muted small">Data: <a href="https://www.jma.go.jp/" target="_blank" rel="noopener">Japan Meteorological Agency</a> · <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> and <a href="https://api.met.no/" target="_blank" rel="noopener">MET Norway</a> (CC BY 4.0) · Cameras: Furano Ski Resort, Panomax, Rhythm Japan</footer>
 
   <script src="app.js" type="module"></script>
 </body>
