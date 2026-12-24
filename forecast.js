@@ -59,10 +59,12 @@ export function toDays(H, levels, today) {
         wind: max(lifts.map((i) => (id === 'top' ? windAt(h, i, alt) : h.wind_speed_10m[i]))),
       }];
     }));
-    const freezing = lifts.map((i) => freezingAt(H.top, i));
+    // The whole day, because a warm night melts the snow too.
+    const freezing = time.slice(start, start + 24).map((_, k) => freezingAt(H.top, start + k));
+    const freezeHigh = max(freezing);
     return {
       date, start, at,
-      freezeHigh: max(freezing), freezeLow: min(freezing), freezeFirst: freezing[0], freezeLast: freezing.at(-1),
+      freezing, freezeHigh, freezeLow: min(freezing), freezePeak: freezing.indexOf(freezeHigh), // the hour it is highest
     };
   }).filter((d) => d.at.top.high != null);
 }

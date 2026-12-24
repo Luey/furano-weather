@@ -23,8 +23,8 @@ isn't a documented API. If its format changes, the job fails and the last good c
 - Update it by hand: `node scripts/update-resort.mjs`
 - Test the script and the forecast calculations: `node --test scripts/`
 
-`forecast.js` works out the daily figures. Snow and rain cover the whole day; everything else covers 08:00 to 16:00,
-when lifts run. The freezing altitude comes from JMA's temperatures at several heights, and the top's wind from its
+`forecast.js` works out the daily figures. Snow, rain and the freezing altitude cover the whole day, because a warm
+night melts the snow too. Everything else covers 08:00 to 16:00, when lifts run. The freezing altitude comes from JMA's temperatures at several heights, and the top's wind from its
 winds at summit height. JMA has no gusts. One forecast square covers the top and mid, so they share a snow figure.
 
 `terrain.js` holds the ground heights, lift lines and runs. The last-loaded data is kept for use without a signal.

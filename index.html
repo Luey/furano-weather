@@ -241,7 +241,7 @@ const between = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 const TURN = 35, FAR = 9;
 const home = () => ({ yaw: 0, tilt: innerWidth < 600 ? 20 : 14 });
 const view = { ...home(), sheet: 0 }, goal = { ...view };
-let W = 1, H = 1, eye;
+let W = 0, H = 0, eye; // no size until resize() has measured the scene and its labels
 function aim() {
   const a = view.yaw * Math.PI / 180, t = view.tilt * Math.PI / 180;
   const back = [Math.sin(a) * Math.cos(t), Math.sin(t), Math.cos(a) * Math.cos(t)], right = [Math.cos(a), 0, -Math.sin(a)];
@@ -584,7 +584,7 @@ function signSpot(f) {
 // ---------- when to draw ----------
 let onScreen = true, queued = 0, last = 0, stale = true;
 const settled = () => Object.keys(goal).every((k) => view[k] === goal[k]);
-const wake = () => { stale = true; if (scene && !queued && onScreen && !document.hidden) queued = requestAnimationFrame(frame); };
+const wake = () => { stale = true; if (scene && W && !queued && onScreen && !document.hidden) queued = requestAnimationFrame(frame); };
 function frame(now) {
   queued = 0;
   const step = Math.min(100, now - last || 16);
@@ -658,10 +658,10 @@ function paintSky({ cloud, gloom, wet }) {
 function freezeWords(d) {
   const { freezeHigh: high, freezeLow: low } = d;
   if (high == null) return ['Freezing altitude unknown', 'The backup forecast doesn’t include it.'];
-  if (high <= 0) return ['Freezing all the way down', 'Below 0° at every height while lifts run.'];
+  if (high <= 0) return ['Freezing all the way down', 'Below 0° at every height, day and night.'];
   const line = low <= VALLEY ? `below ${m10(high)} m` : high - low < 50 ? `${m10(high)} m` : `${m10(low)} to ${m10(high)} m`;
   const at = (v) => (v <= 0 ? 'ground level' : `${m10(v)} m`);
-  return [`Freezing line ${line}`, `${high > RIDGE ? 'Above the summit. ' : ''}${at(d.freezeFirst)} at 08:00, ${at(d.freezeLast)} at 16:00.`];
+  return [`Freezing line ${line}`, `${high > RIDGE ? 'Above the summit. ' : ''}Highest at ${String(d.freezePeak).padStart(2, '0')}:00. ${at(d.freezing[8])} at 08:00, ${at(d.freezing[16])} at 16:00.`];
 }
 const ICONS = {
   snow: '<path d="M10 1.5V18.5M2.6 5.75L17.4 14.25M17.4 5.75L2.6 14.25M7.5 2.5L10 5L12.5 2.5M7.5 17.5L10 15L12.5 17.5"/>',

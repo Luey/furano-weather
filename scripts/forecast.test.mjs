@@ -49,11 +49,12 @@ test('high, feels and wind ignore the hours when lifts are shut', () => {
   const { top } = toDays({ top: H, mid: H }, LEVELS, '2026-12-24')[0].at;
   assert.deepEqual([top.high, top.feels, top.wind], [-2, -15, 25]);
 });
-test('freezing altitude covers lift hours only', () => {
+test('freezing altitude covers the whole day and says when it peaks', () => {
   const H = twoDays(), falling = H.time.map((_, i) => 4 - i / 4); // 0° at 100 m by 16:00
   Object.assign(H, { temperature_1000hPa: falling, geopotential_height_1000hPa: H.time.map(() => 100), temperature_850hPa: falling.map((t) => t - 10), geopotential_height_850hPa: H.time.map(() => 1100) });
   const [day] = toDays({ top: H, mid: H }, LEVELS, '2026-12-24');
-  assert.deepEqual([day.freezeFirst, day.freezeHigh, day.freezeLow, day.freezeLast], [300, 300, 0, 0]);
+  assert.deepEqual([day.freezeHigh, day.freezePeak, day.freezeLow], [500, 0, 0]);
+  assert.deepEqual([day.freezing.length, day.freezing[8], day.freezing[16]], [24, 300, 0]);
 });
 test('snow stamped at midnight belongs to the day that just ended', () => {
   const H = twoDays();
