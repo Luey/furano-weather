@@ -1,5 +1,5 @@
-// Live data shared by the designs.
-import { metUrl, metToOpenMeteo } from '../met.js';
+// Live forecast, snow depth and camera data for the map.
+import { metUrl, metToOpenMeteo } from './met.js';
 import resort from './resort.js';
 
 export { resort };
@@ -28,7 +28,7 @@ async function saved(key, ask) {
   if (copy && (age(copy.tried) < 15 * MINUTE || (!copy.value.backup && age(copy.at) < 60 * MINUTE))) return copy;
   try {
     const value = await ask();
-    copy = { value, at: value.at ?? Date.now(), tried: Date.now() };
+    copy = { value, at: Date.now(), tried: Date.now() };
   } catch (err) {
     if (!copy) throw err;
     console.warn(`${key}: using the last saved copy`, err);
@@ -55,16 +55,14 @@ const rainAt = (H, i) => {
 
 async function forecast() {
   const om = (alt) => `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({
-    latitude: LAT, longitude: LON, elevation: alt, timezone: 'Asia/Tokyo', forecast_days: 8, past_days: 2,
-    hourly: 'temperature_2m,apparent_temperature,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,freezing_level_height,snow_depth',
+    latitude: LAT, longitude: LON, elevation: alt, timezone: 'Asia/Tokyo', forecast_days: 8,
+    hourly: 'temperature_2m,apparent_temperature,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,freezing_level_height',
   })}`;
   try {
     const answers = await Promise.all(LEVELS.map((l) => fetch(om(l.alt))));
     const bad = answers.find((r) => !r.ok);
     if (bad) throw new Error(`${bad.status} from Open-Meteo`);
-    // The app's service worker may answer with its own saved copy, stamped with its age.
-    const at = Math.min(...answers.map((r) => Number(r.headers.get('x-saved-at')) || Date.now()));
-    return { source: 'Open-Meteo', at, raw: await Promise.all(answers.map((r) => r.json())) };
+    return { source: 'Open-Meteo', raw: await Promise.all(answers.map((r) => r.json())) };
   } catch (err) {
     console.warn('Open-Meteo unavailable, using MET Norway', err);
     return { source: 'MET Norway', backup: true, raw: (await Promise.all(LEVELS.map((l) => json(metUrl(LAT, LON, l.alt))))).map((m) => metToOpenMeteo(m)) };
@@ -79,24 +77,18 @@ async function townDepth() {
     const file = `${t.slice(0, 10).replaceAll('-', '')}_${String(Math.floor(+t.slice(11, 13) / 3) * 3).padStart(2, '0')}`;
     const rows = await json(`https://www.jma.go.jp/bosai/amedas/data/point/12626/${file}.json`).catch(() => ({}));
     const row = Object.values(rows).reverse().find((r) => r.snow?.[0] != null);
-    if (row) return { depth: row.snow[0], new24: row.snow24h?.[0] ?? null };
+    if (row) return { depth: row.snow[0] };
   }
   throw new Error('No snow depth from the Furano gauge');
 }
 
 export async function load() {
-  const [{ value: fc, at: asked }, town] = await Promise.all([saved('designs-forecast', forecast), saved('designs-town', townDepth).then((c) => c.value, () => null)]);
+  const [{ value: fc, at: asked }, town] = await Promise.all([saved('forecast', forecast), saved('town', townDepth).then((c) => c.value, () => null)]);
   const H = Object.fromEntries(LEVELS.map((l, i) => [l.id, fc.raw[i].hourly]));
   const time = H.top.time;
   const nowIso = jst(Date.now());
-  const now = Math.max(0, time.indexOf(`${nowIso.slice(0, 13)}:00`));
   const freeze = H.top.freezing_level_height;
 
-  // One hour at one level.
-  const hour = (id, i) => {
-    const h = H[id];
-    return { temp: h.temperature_2m[i], feels: h.apparent_temperature[i], snow: h.snowfall[i], rain: rainAt(h, i), wind: h.wind_speed_10m[i], gust: h.wind_gusts_10m[i] };
-  };
   // Hourly precipitation is stamped at the end of its hour, so a day's total runs 01:00 to 24:00.
   const dates = [...new Set(time.map((t) => t.slice(0, 10)))].filter((d) => d >= nowIso.slice(0, 10)).slice(0, 7);
   const days = dates.map((date, n) => {
@@ -108,21 +100,19 @@ export async function load() {
       const wet = Array.from({ length: 24 }, (_, k) => s + 1 + k).filter((i) => i < time.length);
       return [id, {
         snow: sum(wet.map((i) => h.snowfall[i])), rain: sum(wet.map((i) => rainAt(h, i))),
-        high: max(day('temperature_2m')), low: min(day('temperature_2m')),
+        high: max(day('temperature_2m')),
         feels: min(lifts('apparent_temperature')), // coldest it feels while lifts run
         wind: max(lifts('wind_speed_10m')), gust: max(lifts('wind_gusts_10m')),
       }];
     }));
     return {
-      date, start: s, at, freezeLow: min(f), freezeHigh: max(f), num: d.getUTCDate(),
+      date, start: s, at, freezeHigh: max(f), num: d.getUTCDate(),
       name: n === 0 ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }),
       month: d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }),
     };
   }).filter((d) => d.at.top.high != null);
 
-  const total = (id, a, b) => sum(H[id].snowfall.slice(a, b));
-  const recent = Object.fromEntries(LEVELS.map(({ id }) => [id, { last48: total(id, Math.max(0, now - 47), now + 1), next24: total(id, now + 1, now + 25) }]));
-  return { source: fc.source, H, time, now, freeze, hour, days, recent, town, resort, updated: jst(asked).slice(11, 16) };
+  return { source: fc.source, H, time, freeze, days, town, updated: jst(asked).slice(11, 16) };
 }
 
 // ---------- wording ----------
@@ -130,13 +120,11 @@ export const n0 = (v) => (v == null ? '–' : String(Math.round(v)).replace('-',
 export const amt = (v) => (v == null ? '–' : v < 0.05 ? '0' : v < 1 ? v.toFixed(1) : String(Math.round(v)));
 export const deg = (v) => (v == null ? '–' : `${n0(v)}°`);
 export const m10 = (v) => (v == null ? '–' : (Math.round(v / 10) * 10).toLocaleString('en-GB'));
-export const freezeRange = (d) => (d.freezeHigh == null ? '–' : d.freezeHigh <= 0 ? 'ground level' : m10(d.freezeLow) === m10(d.freezeHigh) ? `${m10(d.freezeHigh)} m` : `${m10(Math.max(0, d.freezeLow))}–${m10(d.freezeHigh)} m`);
 export const statusDate = new Date(`${resort.date}T00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 export const liftState = (l) => (l.open ? l.hours : l.reason ? `closed, ${l.reason}` : 'closed');
 // Where the lift and run status comes from and when it last changed, in Japan time.
 export const statusSource = `<a href="${resort.url}" target="_blank" rel="noopener">Furapuri</a>, updated ${statusDate} ${resort.time}${resort.unreported.length ? `. Not reported: ${resort.unreported.join(', ')}` : ''}`;
 export const openRuns = resort.runs.filter((r) => r.status !== 'closed').length;
-export const openLifts = resort.lifts.filter((l) => l.open).length;
 
 // ---------- cameras ----------
 // Cropped to the picture; the name opens the full camera page.
@@ -150,13 +138,4 @@ export function mountCams(el) {
   el.innerHTML = CAMS.map(camHtml).join('');
   const fit = new ResizeObserver((all) => all.forEach(({ target, contentRect: r }) => target.style.setProperty('--fit', r.width / 488)));
   el.querySelectorAll('.skiday').forEach((v) => fit.observe(v));
-}
-
-// Links between the map studies. Not part of any design.
-export function switcher(current) {
-  const nav = document.createElement('nav');
-  nav.className = 'switcher';
-  nav.setAttribute('aria-label', 'Designs');
-  nav.innerHTML = [['map', 'First map'], ['map-poster', 'Poster'], ['map-poster-3d', 'Poster 3D']].map(([f, n]) => `<a href="${f}.html"${f === current ? ' aria-current="page"' : ''}>${n}</a>`).join('');
-  document.body.append(nav);
 }

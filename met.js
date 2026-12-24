@@ -1,9 +1,9 @@
 // Backup forecast from MET Norway (api.met.no), reshaped to look like an Open-Meteo response.
-// It covers about 9 days: hourly for the first 2-3, then every 6 hours. It has no gusts, visibility,
-// freezing level, snow depth or past hours, so those stay null and show as a dash.
+// It covers about 9 days: hourly for the first 2-3, then every 6 hours. It has no gusts, freezing level
+// or past hours, so those stay null and show as a dash.
 const HOUR = 3600e3;
 const JST = 9 * HOUR;
-const PAST_DAYS = 2, DAYS = 18; // same time axis as the Open-Meteo request
+const DAYS = 8; // same time axis as the Open-Meteo request
 const SNOW_CM_PER_MM = 0.7; // Open-Meteo's ratio, so both sources are comparable
 
 export const metUrl = (lat, lon, altitude) =>
@@ -26,13 +26,12 @@ function wmoCode(symbol, temp) {
 
 export function metToOpenMeteo(met, now = Date.now()) {
   const n = DAYS * 24;
-  const t0 = Math.floor((now + JST) / (24 * HOUR)) * 24 * HOUR - JST - PAST_DAYS * 24 * HOUR;
+  const t0 = Math.floor((now + JST) / (24 * HOUR)) * 24 * HOUR - JST;
   const empty = () => Array(n).fill(null);
   const H = {
     time: Array.from({ length: n }, (_, i) => new Date(t0 + i * HOUR + JST).toISOString().slice(0, 16)),
     temperature_2m: empty(), apparent_temperature: empty(), precipitation: empty(), snowfall: empty(),
-    precipitation_probability: empty(), weather_code: empty(), wind_speed_10m: empty(), wind_gusts_10m: empty(),
-    wind_direction_10m: empty(), visibility: empty(), freezing_level_height: empty(), snow_depth: empty(),
+    weather_code: empty(), wind_speed_10m: empty(), wind_gusts_10m: empty(), freezing_level_height: empty(),
   };
   const series = met.properties.timeseries;
   series.forEach((row, r) => {
@@ -51,7 +50,6 @@ export function metToOpenMeteo(met, now = Date.now()) {
         H.temperature_2m[i] = temp;
         H.apparent_temperature[i] = mix('apparent_air_temperature');
         H.wind_speed_10m[i] = mix('wind_speed') * 3.6; // m/s to km/h
-        H.wind_direction_10m[i] = a.wind_from_direction ?? null;
         H.weather_code[i] = wmoCode(period?.[0].summary?.symbol_code, temp);
       }
       // MET gives the amount for the hours ahead; Open-Meteo files it under the end of each hour.
@@ -63,24 +61,5 @@ export function metToOpenMeteo(met, now = Date.now()) {
     }
   });
 
-  const D = {
-    time: [], weather_code: [], temperature_2m_max: [], temperature_2m_min: [], snowfall_sum: [], precipitation_sum: [],
-    precipitation_probability_max: [], wind_speed_10m_max: [], wind_gusts_10m_max: [],
-  };
-  for (let d = 0; d < DAYS; d++) {
-    const day = (key) => H[key].slice(d * 24, d * 24 + 24).filter((v) => v != null);
-    const temps = day('temperature_2m');
-    const ok = d === PAST_DAYS ? temps.length > 0 : temps.length >= 18; // today may be part gone; skip a stub last day
-    const total = (key) => (ok ? day(key).reduce((s, v) => s + v, 0) : null);
-    D.time.push(H.time[d * 24].slice(0, 10));
-    D.weather_code.push(ok ? Math.max(...day('weather_code')) : null);
-    D.temperature_2m_max.push(ok ? Math.max(...temps) : null);
-    D.temperature_2m_min.push(ok ? Math.min(...temps) : null);
-    D.snowfall_sum.push(total('snowfall'));
-    D.precipitation_sum.push(total('precipitation'));
-    D.precipitation_probability_max.push(null);
-    D.wind_speed_10m_max.push(ok ? Math.max(...day('wind_speed_10m')) : null);
-    D.wind_gusts_10m_max.push(null);
-  }
-  return { hourly: H, daily: D };
+  return { hourly: H };
 }

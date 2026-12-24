@@ -1,4 +1,4 @@
-// Copies Furano's lift, run and snow depth status into designs/resort.js.
+// Copies Furano's lift, run and snow depth status into resort.js.
 // The source is the file behind https://furapuri.com/ski/, the New Furano Prince Hotel's status page.
 // It isn't a documented API and browsers can't read it from another site, so a GitHub job runs this.
 // Anything unexpected throws, which leaves the last good copy in place.
@@ -6,7 +6,7 @@ import { readFile, writeFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 const SOURCE = 'https://furapuri.com/ski/data.json';
-const TARGET = new URL('../designs/resort.js', import.meta.url);
+const TARGET = new URL('../resort.js', import.meta.url);
 
 const LIFTS = [
   { code: 'A', id: 'ropeway', name: 'Ropeway', zone: 'Furano' },

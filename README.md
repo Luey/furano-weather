@@ -1,27 +1,30 @@
 # Furano Snow
 
-An installable web app (PWA) for Furano Ski Resort, Hokkaido. It works on desktop and mobile:
+An installable web app (PWA) for Furano Ski Resort, Hokkaido: one 3D map of the mountain, on desktop and mobile. It shows:
 
-- **Forecast**: current conditions and a 16-day outlook for the top (1074 m), mid and base, a mountain chart showing the freezing level and where snow turns to rain (3 or 7 days), plus snowfall from the JMA, ECMWF, GFS and ICON models side by side, and JMA's official forecast for the Kamikawa region.
-- **Snow depth**: live JMA AMeDAS snow depth for Furano, Biei and Ikutora, a 72-hour chart, modelled snowpack on the mountain, and the summit snow-stake camera.
-- **Webcams**: the resort's official ropeway-summit and snow-stake cameras, the Panomax panorama of the Furano zone, and Rhythm Japan's street camera in Kitanomine.
-- **Sources**: links to snow-forecast.com, SnowJapan, SnowStash and JMA, plus your trip dates (trip days are highlighted).
+- **Forecast**: 7 days of new snow, rain, temperature, feels-like and wind for the top (1074 m), mid and base, with the freezing level drawn across the mountain.
+- **Lifts and runs**: what's open, with lift hours.
+- **Snow depth**: top and base from the resort, plus the town's gauge.
+- **Webcams**: ropeway summit, snow stake, Furano zone and Kitanomine street.
+- **SnowJapan's daily report**, opened from the map.
 
-It's all static files with no build step and no backend. Data comes straight from the browser:
-JMA (`www.jma.go.jp/bosai/…`) and Open-Meteo, with MET Norway (`met.js`) as the backup
-when Open-Meteo is down or its per-connection request limit is used up. All three allow cross-origin requests. snow-forecast.com,
-SnowJapan and SnowStash block other sites from reading their data, so the app links to them instead.
-The service worker keeps the last-loaded data for offline use, which helps on the lift with no signal.
+It's all static files with no build step and no backend.
 
-## Mountain map
+## Data
 
-`designs/map-poster-3d.html` is a one-page 3D map with snow, temperature, freezing level, lifts, runs and webcams.
-Its lift, run and snow depth status is a saved copy in `designs/resort.js`. The `Update lift status` GitHub job
-refreshes that file every 2 hours from the [Furapuri status page](https://furapuri.com/ski/). The page's data file isn't a
-documented API, so if its format changes the job fails and the last good copy stays, with its date.
+| What | Source | How often |
+|---|---|---|
+| Forecast | Open-Meteo, or MET Norway (`met.js`) when that's down | On opening, at most once an hour |
+| Town snow depth | JMA AMeDAS station 12626 | On opening, at most once an hour |
+| Lifts, runs, depth at top and base | [Furapuri](https://furapuri.com/ski/) | Every 2 hours, by a GitHub job |
+
+Browsers can't read Furapuri's file from another site, so the `Update lift status` job copies it into `resort.js`. The file
+isn't a documented API. If its format changes, the job fails and the last good copy stays, with its date.
 
 - Update it by hand: `node scripts/update-resort.mjs`
 - Test the script: `node --test scripts/`
+
+`terrain.js` holds the ground heights, lift lines and runs. The last-loaded data is kept for use without a signal.
 
 ## Run locally
 
@@ -33,12 +36,9 @@ Then open http://localhost:8765.
 
 ## Deploy
 
-Installing a PWA needs HTTPS, so host the folder on any static host, for example:
-
-- **GitHub Pages**: push this folder to a repo, then Settings → Pages → deploy from branch.
-- **Netlify / Cloudflare Pages**: drag and drop the folder, or connect the repo.
+GitHub Pages serves the `main` branch at https://luey.github.io/furano-weather/.
 
 On iPhone: open the site in Safari, tap Share, then Add to Home Screen. On Android or desktop Chrome: use the
-install button in the address bar, or the one on the Sources tab.
+install button in the address bar.
 
-After changing the app's files, bump `VERSION` in `sw.js`.
+After adding or renaming a file, update the list in `sw.js` and bump its cache version.

@@ -22,10 +22,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git diff --quiet -- designs/resort.js && exit 0
+          git diff --quiet -- resort.js && exit 0
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git commit -m 'Update lift status' -- designs/resort.js
+          git commit -m 'Update lift status' -- resort.js
           git pull --rebase
           git push
           # A push made with this token doesn't rebuild the Pages site by itself.
