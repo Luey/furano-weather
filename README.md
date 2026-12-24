@@ -13,6 +13,16 @@ when Open-Meteo is down or its per-connection request limit is used up. All thre
 SnowJapan and SnowStash block other sites from reading their data, so the app links to them instead.
 The service worker keeps the last-loaded data for offline use, which helps on the lift with no signal.
 
+## Mountain map
+
+`designs/map-poster-3d.html` is a one-page 3D map with snow, temperature, freezing level, lifts, runs and webcams.
+Its lift, run and snow depth status is a saved copy in `designs/resort.js`. The `Update lift status` GitHub job
+refreshes that file every 2 hours from the [Furapuri status page](https://furapuri.com/ski/). The page's data file isn't a
+documented API, so if its format changes the job fails and the last good copy stays, with its date.
+
+- Update it by hand: `node scripts/update-resort.mjs`
+- Test the script: `node --test scripts/`
+
 ## Run locally
 
 ```bash
