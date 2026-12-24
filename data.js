@@ -1,14 +1,16 @@
-// Live forecast, snow depth and camera data for the map.
+// Live forecast, lift status and camera data for the map.
+import { FREEZE_LEVELS, WIND_LEVELS, toDays } from './forecast.js';
 import { metUrl, metToOpenMeteo } from './met.js';
 import resort from './resort.js';
 
 export { resort };
-export const LEVELS = [
-  { id: 'top', name: 'Top', alt: 1074 },
-  { id: 'mid', name: 'Mid', alt: 650 },
-  { id: 'base', name: 'Base', alt: 250 },
-];
 const SUMMIT = [43.3278, 142.3253]; // the ropeway's top station
+// The forecast has one square for the upper mountain, so mid differs from the top only in temperature and wind.
+export const LEVELS = [
+  { id: 'top', name: 'Top', alt: 1074, at: SUMMIT },
+  { id: 'mid', name: 'Mid', alt: 650, at: SUMMIT },
+  { id: 'base', name: 'Base', alt: 250, at: [43.3434, 142.3624] },
+];
 // The other positions are Panomax's own figure for its camera, and the Rhythm shop's.
 export const CAMS = [
   { id: 'ropeway', name: 'Ropeway top', short: 'Summit', src: 'https://skiday.app/qjjomrGpZ2icbbkYBQxh/865036042048031/embed', kind: 'skiday', at: SUMMIT },
@@ -17,10 +19,9 @@ export const CAMS = [
   { id: 'street', name: 'Kitanomine street', short: 'Street', src: 'https://g3.ipcamlive.com/player/player.php?alias=rhythmfurano&skin=white&mute=1&disableautofullscreen=1&disabletimelapseplayer=1&disabledownloadbutton=1&disableplaybackspeedbutton=1&disableuserpause=1', kind: 'video', at: [43.34326, 142.36244] },
 ];
 
-const LAT = 43.33, LON = 142.35;
 const jst = (ms) => new Date(ms + 9 * 3600e3).toISOString();
 
-// Keeps one copy of each source in the browser and asks again only when it is an hour old. After a
+// Keeps one copy of the forecast in the browser and asks again only when it is an hour old. After a
 // failure, or while on the backup forecast, it waits 15 minutes, showing the last copy meanwhile.
 const MINUTE = 60e3;
 async function saved(key, ask) {
@@ -44,77 +45,37 @@ const json = async (url) => {
   if (!res.ok) throw new Error(`${res.status} from ${new URL(url).hostname}`);
   return res.json();
 };
-const nums = (a) => a.filter((v) => v != null);
-const max = (a) => (nums(a).length ? Math.max(...nums(a)) : null);
-const min = (a) => (nums(a).length ? Math.min(...nums(a)) : null);
-const sum = (a) => (nums(a).length ? nums(a).reduce((s, v) => s + v, 0) : null);
-// Rain is whatever precipitation isn't snow (Open-Meteo: 0.7 cm of snow per mm of water).
-const rainAt = (H, i) => {
-  if (H.precipitation[i] == null) return null;
-  const r = H.precipitation[i] - (H.snowfall[i] || 0) / 0.7;
-  return r < (H.snowfall[i] > 0 ? 0.15 : 0.05) ? 0 : r;
-};
 
+// The Japan Meteorological Agency's model, which Open-Meteo serves in a form browsers can read.
 async function forecast() {
-  const om = (alt) => `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({
-    latitude: LAT, longitude: LON, elevation: alt, timezone: 'Asia/Tokyo', forecast_days: 8,
-    hourly: 'temperature_2m,apparent_temperature,precipitation,snowfall,weather_code,wind_speed_10m,wind_gusts_10m,freezing_level_height',
+  const each = (pick) => LEVELS.map(pick).join();
+  const url = `https://api.open-meteo.com/v1/forecast?${new URLSearchParams({
+    latitude: each((l) => l.at[0]), longitude: each((l) => l.at[1]), elevation: each((l) => l.alt),
+    models: 'jma_seamless', timezone: 'Asia/Tokyo', forecast_days: 8,
+    hourly: [
+      'temperature_2m', 'apparent_temperature', 'precipitation', 'snowfall', 'weather_code', 'wind_speed_10m',
+      ...FREEZE_LEVELS.flatMap((p) => [`temperature_${p}hPa`, `geopotential_height_${p}hPa`]),
+      ...WIND_LEVELS.map((p) => `wind_speed_${p}hPa`),
+    ],
   })}`;
   try {
-    const answers = await Promise.all(LEVELS.map((l) => fetch(om(l.alt))));
-    const bad = answers.find((r) => !r.ok);
-    if (bad) throw new Error(`${bad.status} from Open-Meteo`);
-    return { source: 'Open-Meteo', raw: await Promise.all(answers.map((r) => r.json())) };
+    return { source: 'JMA, through Open-Meteo', raw: await json(url) };
   } catch (err) {
-    console.warn('Open-Meteo unavailable, using MET Norway', err);
-    return { source: 'MET Norway', backup: true, raw: (await Promise.all(LEVELS.map((l) => json(metUrl(LAT, LON, l.alt))))).map((m) => metToOpenMeteo(m)) };
+    console.warn('JMA forecast unavailable, using MET Norway', err);
+    const raw = await Promise.all(LEVELS.map((l) => json(metUrl(...l.at, l.alt)).then((m) => metToOpenMeteo(m))));
+    return { source: 'MET Norway', backup: true, raw };
   }
-}
-
-// Furano town's snow gauge (173 m), measured hourly by the Japan Meteorological Agency.
-async function townDepth() {
-  const latest = new Date((await (await fetch('https://www.jma.go.jp/bosai/amedas/data/latest_time.txt')).text()).trim()).getTime();
-  for (const back of [0, 3, 6]) {
-    const t = jst(latest - back * 3600e3);
-    const file = `${t.slice(0, 10).replaceAll('-', '')}_${String(Math.floor(+t.slice(11, 13) / 3) * 3).padStart(2, '0')}`;
-    const rows = await json(`https://www.jma.go.jp/bosai/amedas/data/point/12626/${file}.json`).catch(() => ({}));
-    const row = Object.values(rows).reverse().find((r) => r.snow?.[0] != null);
-    if (row) return { depth: row.snow[0] };
-  }
-  throw new Error('No snow depth from the Furano gauge');
 }
 
 export async function load() {
-  const [{ value: fc, at: asked }, town] = await Promise.all([saved('forecast', forecast), saved('town', townDepth).then((c) => c.value, () => null)]);
+  const { value: fc, at: asked } = await saved('forecast-jma', forecast);
   const H = Object.fromEntries(LEVELS.map((l, i) => [l.id, fc.raw[i].hourly]));
-  const time = H.top.time;
-  const nowIso = jst(Date.now());
-  const freeze = H.top.freezing_level_height;
-
-  // Hourly precipitation is stamped at the end of its hour, so a day's total runs 01:00 to 24:00.
-  const dates = [...new Set(time.map((t) => t.slice(0, 10)))].filter((d) => d >= nowIso.slice(0, 10)).slice(0, 7);
-  const days = dates.map((date, n) => {
-    const s = time.indexOf(`${date}T00:00`);
-    const d = new Date(`${date}T00:00Z`);
-    const f = freeze.slice(s, s + 24);
-    const at = Object.fromEntries(LEVELS.map(({ id }) => {
-      const h = H[id], day = (k) => h[k].slice(s, s + 24), lifts = (k) => h[k].slice(s + 8, s + 17);
-      const wet = Array.from({ length: 24 }, (_, k) => s + 1 + k).filter((i) => i < time.length);
-      return [id, {
-        snow: sum(wet.map((i) => h.snowfall[i])), rain: sum(wet.map((i) => rainAt(h, i))),
-        high: max(day('temperature_2m')),
-        feels: min(lifts('apparent_temperature')), // coldest it feels while lifts run
-        wind: max(lifts('wind_speed_10m')), gust: max(lifts('wind_gusts_10m')),
-      }];
-    }));
-    return {
-      date, start: s, at, freezeHigh: max(f), num: d.getUTCDate(),
-      name: n === 0 ? 'Today' : d.toLocaleDateString('en-GB', { weekday: 'short', timeZone: 'UTC' }),
-      month: d.toLocaleDateString('en-GB', { month: 'short', timeZone: 'UTC' }),
-    };
-  }).filter((d) => d.at.top.high != null);
-
-  return { source: fc.source, H, time, freeze, days, town, updated: jst(asked).slice(11, 16) };
+  const days = toDays(H, LEVELS, jst(Date.now()).slice(0, 10)).map((day, n) => {
+    const d = new Date(`${day.date}T00:00Z`);
+    const part = (options) => d.toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
+    return { ...day, num: d.getUTCDate(), name: n === 0 ? 'Today' : part({ weekday: 'short' }), month: part({ month: 'short' }) };
+  });
+  return { source: fc.source, H, days, updated: jst(asked).slice(11, 16) };
 }
 
 // ---------- wording ----------

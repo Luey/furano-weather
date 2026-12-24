@@ -48,6 +48,7 @@ h1{position:absolute;right:36px;top:6px;font:400 104px/1.1 var(--display);letter
 .icon{width:1.3em;height:1.3em;vertical-align:-.28em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .icon .solid{fill:currentColor}.icon .line{stroke:var(--line);stroke-width:2.6}
 .snow .icon{display:block;width:24px;height:24px;margin-bottom:3px}
+.level .same{font-size:12.5px;font-weight:700}
 .level dl{margin:6px 0 0;display:grid;grid-template-columns:auto auto;justify-content:start;gap:1px 7px;font-size:15px}
 .level dd{margin:0;font-weight:900;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;white-space:nowrap}
 .level dd small{font-size:12.5px;font-weight:700}
@@ -102,14 +103,14 @@ h1{position:absolute;right:36px;top:6px;font:400 104px/1.1 var(--display);letter
 #key i{display:inline-block;width:18px;height:5px;margin:0 6px 2px 0;box-shadow:0 0 0 2px #fff}
 #key .part{background:repeating-linear-gradient(90deg,var(--hard) 0 5px,#fff 5px 8px)}#key .closed{background:repeating-linear-gradient(90deg,#4d6180 0 2px,#fff 2px 5px)}
 #lifts{position:absolute;clip-path:inset(50%);height:1px;overflow:hidden}
-.note{position:absolute;bottom:18px;font-size:12px;max-width:440px}
-#source{left:36px}#credit{right:36px;text-align:right}
+.note{position:absolute;bottom:18px;font-size:12px;max-width:560px}
+#credit{right:36px;text-align:right}
 
 @media(max-width:1400px){
  h1{font-size:84px}#when{top:100px}
  .cam{width:116px}.snow{font-size:68px}#sign strong{font-size:19px}#key{gap:8px;font-size:12.5px}#key i{width:14px;margin-right:4px}
  #band{gap:20px}#days{gap:0}#days button{padding:5px 6px 6px}#days strong{font-size:17px}#days span{font-size:12px}
- .note{max-width:400px;font-size:11.5px;bottom:12px}
+ .note{max-width:540px;font-size:11.5px;bottom:12px}
 }
 @media(max-width:1240px){
  main{height:auto;min-height:0;overflow:visible;padding-bottom:24px;background:var(--snow)}
@@ -172,8 +173,7 @@ h1{position:absolute;right:36px;top:6px;font:400 104px/1.1 var(--display);letter
     <div id="days" role="group" aria-label="Choose a day"></div>
     <div id="report"></div>
     <ul id="lifts" aria-label="Lifts"></ul>
-    <p class="note" id="source"></p>
-    <p class="note" id="credit">Terrain: GSI Japan. Runs and lifts: © OpenStreetMap contributors, without D2 and K3. The hazy hills at the sides are imagined.</p>
+    <p class="note" id="credit"><span id="source"></span>Terrain: GSI Japan. Runs and lifts: © OpenStreetMap contributors, without D2 and K3. The hazy hills at the sides are imagined.</p>
   </footer>
 </main>
 <dialog id="daily" aria-label="SnowJapan daily report">
@@ -631,10 +631,10 @@ function listen() {
   document.fonts.ready.then(() => { measure(); wake(); });
   canvas.addEventListener('webglcontextlost', plain);
 }
-// Without WebGL the readings stand on their own, with a way to the flat poster.
+// Without WebGL the readings stand on their own.
 function plain() {
   scene = null; document.body.classList.add('no-gl');
-  $('#scene').insertAdjacentHTML('beforeend', '<p id="plain">This browser can’t draw the mountain in 3D. <a href="map-poster.html">Open the flat poster</a> to see the map.</p>');
+  $('#scene').insertAdjacentHTML('beforeend', '<p id="plain">This browser can’t draw the mountain in 3D. The forecast, lifts and webcams are below.</p>');
 }
 
 // ---------- the day ----------
@@ -656,12 +656,12 @@ function paintSky({ cloud, gloom, wet }) {
 }
 
 function freezeWords(d) {
-  const f = d.freezeHigh;
-  if (f == null) return ['Freezing altitude unknown', 'The backup forecast doesn’t include it.'];
-  if (f <= 0) return ['Freezing all the way down', 'The freezing altitude stays below the ground all day.'];
-  const at = (clock) => { const v = data.freeze[d.start + clock]; return v <= 0 ? 'ground level' : `${m10(v)} m`; };
-  const peak = `Highest at ${data.time[data.freeze.indexOf(f, d.start)].slice(11, 16)}.`;
-  return [f <= VALLEY ? `Freezing down to ${m10(f)} m` : `Freezing line ${m10(f)} m`, f > RIDGE ? `Above the summit. ${peak}` : `${peak} At 09:00 ${at(9)}, at 15:00 ${at(15)}.`];
+  const { freezeHigh: high, freezeLow: low } = d;
+  if (high == null) return ['Freezing altitude unknown', 'The backup forecast doesn’t include it.'];
+  if (high <= 0) return ['Freezing all the way down', 'Below 0° at every height while lifts run.'];
+  const line = low <= VALLEY ? `below ${m10(high)} m` : high - low < 50 ? `${m10(high)} m` : `${m10(low)} to ${m10(high)} m`;
+  const at = (v) => (v <= 0 ? 'ground level' : `${m10(v)} m`);
+  return [`Freezing line ${line}`, `${high > RIDGE ? 'Above the summit. ' : ''}${at(d.freezeFirst)} at 08:00, ${at(d.freezeLast)} at 16:00.`];
 }
 const ICONS = {
   snow: '<path d="M10 1.5V18.5M2.6 5.75L17.4 14.25M17.4 5.75L2.6 14.25M7.5 2.5L10 5L12.5 2.5M7.5 17.5L10 15L12.5 17.5"/>',
@@ -673,16 +673,17 @@ const ICONS = {
   freezing: '<path d="M1.5 17.5L8 3.5L12 10L14 7L18.5 17.5Z"/><path class="line" d="M1 12H19"/>',
 };
 const icon = (name, label) => `<svg class="icon" viewBox="0 0 20 20" ${label ? `role="img" aria-label="${label}"><title>${label}</title>` : 'aria-hidden="true">'}${ICONS[name]}</svg>`;
-function levelHtml({ id, name, alt }, v) {
+function levelHtml({ id, name, alt }, v, { top, mid }) {
+  const own = id !== 'mid' || top.snow !== mid.snow || top.rain !== mid.rain; // JMA has one figure for top and mid
   const deep = resort.depth[id];
   const rows = [
     ['temperature', 'High', deg(v.high), `feels ${deg(v.feels)}`],
-    ['rain', 'Rain', `${amt(v.rain)} mm`],
-    ['wind', 'Wind', `${n0(v.wind)} km/h`, v.gust != null && `gusts ${n0(v.gust)}`],
+    own && ['rain', 'Rain', `${amt(v.rain)} mm`],
+    ['wind', 'Wind', `${n0(v.wind)} km/h`],
     deep && ['depth', 'Snow depth', `${deep} cm`, `deep, ${statusDate}`],
   ].filter(Boolean);
   return `<section class="level"><h2>${name} <span>${alt.toLocaleString('en-GB')} m</span></h2>
-    <p class="snow">${amt(v.snow)}<small>${icon('snow', 'New snow')}cm</small></p><dl>${rows.map(([symbol, label, value, more]) => `<dt>${icon(symbol, label)}</dt><dd>${value}${more ? ` <small>${more}</small>` : ''}</dd>`).join('')}</dl></section>`;
+    ${own ? `<p class="snow">${amt(v.snow)}<small>${icon('snow', 'New snow')}cm</small></p>` : '<p class="same">Same snow and rain as top</p>'}<dl>${rows.map(([symbol, label, value, more]) => `<dt>${icon(symbol, label)}</dt><dd>${value}${more ? ` <small>${more}</small>` : ''}</dd>`).join('')}</dl></section>`;
 }
 function show() {
   const d = today(), [title, detail] = freezeWords(d);
@@ -690,7 +691,7 @@ function show() {
   $('#when').innerHTML = `<strong>${d.name} ${d.num} ${d.month}</strong>Updated ${data.updated} in Japan`;
   $('#sign').innerHTML = `<strong>${title}</strong>${detail}`;
   $('#sign').classList.toggle('thaw', d.freezeHigh > VALLEY);
-  $('#levels').innerHTML = LEVELS.map((l) => levelHtml(l, d.at[l.id])).join('');
+  $('#levels').innerHTML = LEVELS.map((l) => levelHtml(l, d.at[l.id], d.at)).join('');
   items.levels = LEVELS.map((l, i) => ({ ...items.levels[i], id: l.id, el: $('#levels').children[i], offsets: items.levels[i]?.offsets ?? around(LEVEL_AT[l.id], 420, 30) }));
   document.querySelectorAll('#days button').forEach((b, i) => b.setAttribute('aria-pressed', i === day));
   goal.sheet = clamp(d.freezeHigh ?? 0, 100, 1400); // out of sight under the valley floor, or just clear of the summit
@@ -748,7 +749,7 @@ load().then((d) => {
   data = d;
   $('#days').innerHTML = d.days.map((x) => `<button>${x.name} <strong>${icon('snow', 'New snow')}${amt(x.at.top.snow)}<small> cm</small></strong><span>${icon('freezing', 'Freezing altitude')}<i>Freezing at </i>${x.freezeHigh == null ? '–' : x.freezeHigh <= 0 ? 'ground' : `${m10(x.freezeHigh)} m`}</span></button>`).join('') + `<p><span>${icon('snow')} New snow at the top, cm</span><span>${icon('freezing')} Freezing altitude</span></p>`;
   document.querySelectorAll('#days button').forEach((b, i) => { b.onclick = () => { day = i; show(); }; });
-  $('#source').textContent = `${d.town ? `Furano town has ${d.town.depth} cm on the ground now. ` : ''}Forecast: ${d.source}. Each day’s snow is for the top. Feels is the coldest it gets while lifts run.`;
+  $('#source').textContent = `Forecast: ${d.source}. `;
   show();
 }).catch((e) => { console.error(e); $('#when').innerHTML = '<strong>The forecast didn’t load</strong><br>Check your connection and reload.'; });
 

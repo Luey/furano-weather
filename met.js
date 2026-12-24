@@ -1,6 +1,6 @@
 // Backup forecast from MET Norway (api.met.no), reshaped to look like an Open-Meteo response.
-// It covers about 9 days: hourly for the first 2-3, then every 6 hours. It has no gusts, freezing level
-// or past hours, so those stay null and show as a dash.
+// It covers about 9 days: hourly for the first 2-3, then every 6 hours. It has no past hours, and
+// no readings from higher up, so there is no freezing altitude and the top gets the ground wind.
 const HOUR = 3600e3;
 const JST = 9 * HOUR;
 const DAYS = 8; // same time axis as the Open-Meteo request
@@ -31,7 +31,7 @@ export function metToOpenMeteo(met, now = Date.now()) {
   const H = {
     time: Array.from({ length: n }, (_, i) => new Date(t0 + i * HOUR + JST).toISOString().slice(0, 16)),
     temperature_2m: empty(), apparent_temperature: empty(), precipitation: empty(), snowfall: empty(),
-    weather_code: empty(), wind_speed_10m: empty(), wind_gusts_10m: empty(), freezing_level_height: empty(),
+    weather_code: empty(), wind_speed_10m: empty(),
   };
   const series = met.properties.timeseries;
   series.forEach((row, r) => {

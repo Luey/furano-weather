@@ -1,9 +1,9 @@
 // Furano Snow service worker: keeps a copy of the app so it opens without a signal.
 // It asks the network first, so new versions and lift updates show up straight away.
-// The forecast and snow depth are saved separately, in data.js.
-const CACHE = 'shell-v9';
+// The forecast is saved separately, in data.js.
+const CACHE = 'shell-v10';
 const FILES = [
-  './', 'data.js', 'met.js', 'resort.js', 'terrain.js', 'manifest.webmanifest',
+  './', 'data.js', 'forecast.js', 'met.js', 'resort.js', 'terrain.js', 'manifest.webmanifest',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png',
 ];
 
