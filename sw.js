@@ -2,8 +2,9 @@
 // App shell: network-first, cached copy used offline.
 // Weather data (JMA, Open-Meteo): network-first, falling back to the last saved copy when offline or
 // when the service refuses (Open-Meteo has hourly and daily request limits). Open-Meteo copies under
-// an hour old are reused without a request, which keeps reloads from using up that limit.
-const VERSION = 'v6';
+// an hour old are reused without a request, which keeps reloads from using up that limit. AMeDAS files
+// hold 3 hours each and never change once those hours are over, so finished ones are fetched only once.
+const VERSION = 'v7';
 const SHELL = `shell-${VERSION}`;
 const DATA = 'data-v1';
 const SHELL_FILES = [
@@ -29,6 +30,11 @@ async function trim(cache, max = 300) {
 }
 
 const FRESH_MS = 60 * 60 * 1000;
+// When a 3-hour AMeDAS file is complete, with 15 minutes to spare for late readings.
+function finishedAt(url) {
+  const m = url.pathname.match(/\/amedas\/data\/point\/\d+\/(\d{4})(\d\d)(\d\d)_(\d\d)\.json$/);
+  return m ? Date.UTC(+m[1], m[2] - 1, +m[3], m[4] - 9 + 3, 15) : Infinity; // file names are in Japan time
+}
 async function withHeaders(res, extra) {
   const headers = new Headers(res.headers);
   for (const [k, v] of Object.entries(extra)) headers.set(k, v);
@@ -54,7 +60,9 @@ self.addEventListener('fetch', (e) => {
     e.respondWith((async () => {
       const cache = await caches.open(DATA);
       const hit = await cache.match(req);
-      if (hit && url.hostname === 'api.open-meteo.com' && Date.now() - Number(hit.headers.get('x-saved-at')) < FRESH_MS) return hit;
+      const savedAt = Number(hit?.headers.get('x-saved-at'));
+      if (hit && url.hostname === 'api.open-meteo.com' && Date.now() - savedAt < FRESH_MS) return hit;
+      if (hit && savedAt > finishedAt(url)) return hit;
       try {
         const res = await fetch(req);
         if (res.ok) {

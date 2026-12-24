@@ -1,0 +1,720 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Furano Snow: Poster 3D</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="shared.css">
+<style>
+:root{--ink:#10284f;--band:#17407f;--snow:#fcfdfb;--shut:#4d6180;--line:#ee5a12;--thaw:#b23a00;--easy:#0b8a55;--mid:#cf1745;--hard:#14161c;--display:'Dela Gothic One',sans-serif}
+body{background:var(--band);color:var(--ink);font:500 14px/1.4 'Zen Kaku Gothic New',sans-serif}
+b{font-weight:900}
+main{position:relative;height:100dvh;min-height:760px;display:flex;flex-direction:column;overflow:hidden}
+#scene{position:relative;flex:1;overflow:hidden;background:linear-gradient(var(--sky1),var(--sky2) 24%,var(--sky3) 44%)}
+#gl{touch-action:pan-y;cursor:grab;user-select:none}#gl:active{cursor:grabbing}#gl:focus-visible{outline:3px solid var(--line);outline-offset:-5px}
+#marks{pointer-events:none}
+#scene canvas,#scene>svg{position:absolute;inset:0;width:100%;height:100%}
+#sky rect{fill:var(--cloud)}
+h1{position:absolute;right:36px;top:6px;font:400 104px/1.1 var(--display);letter-spacing:-.02em;color:var(--snow)}
+#when{position:absolute;right:38px;top:120px;color:#fff;font-weight:700;font-size:15px;text-align:right;text-shadow:0 0 3px var(--sky1),0 0 8px var(--sky1),0 0 14px var(--sky1)}
+#when strong{font:400 22px/1.3 var(--display);margin-right:10px}
+
+.level{position:absolute;left:0;top:0;width:max-content;pointer-events:none}
+.level h2{font-weight:900;font-size:17px;line-height:1.2}
+.level h2 span{font-weight:700;font-size:14px}
+.snow{font:400 78px/.95 var(--display);letter-spacing:-.03em;display:flex;align-items:flex-end;gap:7px}
+.snow small{font:900 14px/1.15 'Zen Kaku Gothic New';letter-spacing:0;padding-bottom:9px}
+.icon{width:1.3em;height:1.3em;vertical-align:-.28em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.icon .solid{fill:currentColor}.icon .line{stroke:var(--line);stroke-width:2.6}
+.snow .icon{display:block;width:24px;height:24px;margin-bottom:3px}
+.level dl{margin:6px 0 0;display:grid;grid-template-columns:auto auto;justify-content:start;gap:1px 7px;font-size:15px}
+.level dd{margin:0;font-weight:900;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px;white-space:nowrap}
+.level dd small{font-size:12.5px;font-weight:700}
+.level .icon{filter:drop-shadow(0 0 2px var(--snow)) drop-shadow(0 0 4px var(--snow))}
+.level,.halo{text-shadow:0 0 3px var(--snow),0 0 6px var(--snow),0 0 10px var(--snow)}
+
+.tag,#sign{position:absolute;left:0;top:0;width:max-content;pointer-events:none;color:var(--ink);-webkit-text-stroke:4px var(--snow);paint-order:stroke;stroke-linejoin:round}
+.tag{font-size:12px;line-height:14px;font-weight:900}
+.tag b{font-size:14px}
+.tag.shut{color:var(--shut);font-weight:700}
+#sign{font-size:14px;font-weight:900;text-align:center;line-height:1.3}
+#sign strong{display:block;font:400 21px/1.2 var(--display);-webkit-text-stroke-width:7px}
+#sign.thaw{color:var(--thaw)}
+#turn{position:absolute;left:26px;bottom:8px;display:flex}
+#turn button{min-width:44px;height:44px;padding:0 10px;font-weight:900}
+#turn svg{position:static;width:22px;height:22px;display:block;fill:none;stroke:var(--snow);stroke-width:7;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+#turn path+path{stroke:var(--ink);stroke-width:3}
+.pin{display:none;position:absolute;left:0;top:0;width:max-content;padding:0 8px 0 6px;background:var(--snow);box-shadow:0 2px 0 #10284f55;font-size:12px;font-weight:900;line-height:25px}
+.daily{position:absolute;left:36px;top:24px;padding:0 10px;background:var(--snow);box-shadow:0 2px 0 #10284f55;font-size:14px;font-weight:900;line-height:32px}
+.daily::after{content:'';position:absolute;inset:-6px 0}.daily:hover{box-shadow:0 0 0 3px var(--line)}.daily:focus-visible{outline:3px solid var(--line)}
+#daily{width:min(900px,96vw);height:92dvh;max-width:none;max-height:none;padding:0;border:0;background:var(--snow);color:var(--ink)}
+#daily[open]{display:flex;flex-direction:column}#daily::backdrop{background:#0a1c3acc}
+#daily iframe{flex:1;border:0}
+#daily p{display:flex;justify-content:space-between;align-items:center;padding:0 14px;font-weight:700}#daily button{height:48px;padding:0 6px;font-weight:900}
+.pin::after{content:'';position:absolute;inset:-9px 0}
+.pin .icon{margin-right:4px}.pin:hover{box-shadow:0 0 0 3px var(--line)}.pin:focus-visible{outline:3px solid var(--line)}
+.no-gl #gl,.no-gl #turn,.no-gl .tag,.no-gl .pin{display:none}
+#plain{position:absolute;left:36px;top:70px;max-width:420px;color:#fff;font-weight:700}
+
+.cam{position:absolute;left:var(--x);top:var(--y);width:132px;padding:4px 4px 0;background:var(--snow);box-shadow:0 2px 0 #10284f55}
+.cam figcaption{font-size:12.5px;font-weight:700;line-height:22px;padding-left:2px}
+.cam figcaption a{text-decoration:none}
+.cam-view{background:#a9bfd6}
+.cam button{position:absolute;inset:0;z-index:1}
+.cam button:focus-visible{outline:3px solid var(--line)}
+.cam:hover{box-shadow:0 0 0 3px var(--line)}
+.cam.big{position:fixed;inset:0;margin:auto;width:min(720px,94vw,110vh);height:max-content;padding:8px 8px 0;z-index:60;box-shadow:0 0 0 100vmax #0a1c3acc}
+.cam.big figcaption{font-size:15px;line-height:44px}
+.cam.big figcaption a{text-decoration:underline}
+.cam.big button{inset:auto 8px 0 auto;height:44px;padding:0 10px;font-weight:900}
+
+#band{position:relative;height:126px;padding:12px 36px 0;background:var(--band);color:#fff;display:flex;justify-content:space-between;align-items:flex-start;gap:40px}
+#days{display:flex;gap:2px;flex:1;max-width:920px}
+#days button{flex:1;text-align:left;padding:5px 9px 6px;border-bottom:4px solid transparent;line-height:1.25;font-weight:700;white-space:nowrap}
+#days button:hover{border-color:#ffffff55}
+#days button[aria-pressed=true]{background:var(--snow);color:var(--ink);border-color:var(--line)}
+#days strong{font:400 19px/1.3 var(--display);margin-left:3px}
+#days span{display:block;font-size:12.5px}#days i{font-style:normal}#days strong .icon{width:15px;height:15px;vertical-align:-1px;margin-right:3px}#days span .icon,#days p{display:none}
+#key span{white-space:nowrap}
+#report{flex:none;text-align:right;font-weight:700;padding-top:4px}
+#key{display:flex;gap:4px 12px;justify-content:flex-end;font-weight:500;margin-top:3px}
+#key i{display:inline-block;width:18px;height:5px;margin:0 6px 2px 0;box-shadow:0 0 0 2px #fff}
+#key .part{background:repeating-linear-gradient(90deg,var(--hard) 0 5px,#fff 5px 8px)}#key .closed{background:repeating-linear-gradient(90deg,#4d6180 0 2px,#fff 2px 5px)}
+#lifts{position:absolute;clip-path:inset(50%);height:1px;overflow:hidden}
+.note{position:absolute;bottom:18px;font-size:12px;max-width:440px}
+#source{left:36px}#credit{right:36px;text-align:right}
+
+@media(max-width:1400px){
+ h1{font-size:84px}#when{top:100px}
+ .cam{width:116px}.snow{font-size:68px}#sign strong{font-size:19px}#key{gap:8px;font-size:12.5px}#key i{width:14px;margin-right:4px}
+ #band{gap:20px}#days{gap:0}#days button{padding:5px 6px 6px}#days strong{font-size:17px}#days span{font-size:12px}
+ .note{max-width:400px;font-size:11.5px;bottom:12px}
+}
+@media(max-width:1240px){
+ main{height:auto;min-height:0;overflow:visible;padding-bottom:76px;background:var(--snow)}
+ #scene{flex:none;height:max(450px,54vw)}
+ h1{font-size:46px;right:14px;top:8px}
+ #when{right:16px;top:60px;font-size:12.5px;line-height:1.3}#when strong{display:block;margin:0;font-size:17px}
+ #sign{left:0;right:0;top:auto;bottom:10px;margin:auto;transform:none!important;font-size:11.5px}#sign strong{font-size:16px}
+ .daily{left:12px;top:12px;padding:0 8px;font-size:12px;line-height:25px}
+ #turn{left:2px;bottom:52px}.pin{display:block}
+ #band{display:contents}
+ #days{order:1;gap:0;flex:none;max-width:none;background:var(--band);color:#fff;padding:0 6px}
+ #days{flex-wrap:wrap}#days p{display:flex;justify-content:center;gap:18px;flex:1 0 100%;padding:7px 0 9px;font-size:12.5px}
+ #days span .icon{display:inline;margin-right:2px}
+ #days button{flex:1 0 13%;padding:8px 0 6px;text-align:center;font-size:13px;min-width:0}
+ #days strong{display:block;margin:0;font-size:18px}#days strong small,#days i{display:none}#days span{font-size:11.5px}
+ #levels{order:2;display:grid;grid-template-columns:repeat(3,1fr);gap:10px;padding:16px 16px 0}
+ .level{position:static;transform:none!important;width:auto;text-shadow:none}
+ .level h2{font-size:16px}.level h2 span{font-size:12.5px;margin-left:2px}
+ .snow{font-size:46px;gap:4px;line-height:1.15}.snow small{font-size:12px}
+ .level dl{grid-template-columns:auto 1fr;gap:7px 7px}.level .icon{filter:none}
+ #report,#lifts{color:var(--ink)}
+ #report{order:3;text-align:left;padding:22px 16px 0}#key{justify-content:flex-start;flex-wrap:wrap}
+ #lifts{order:4;position:static;clip-path:none;height:auto;display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;padding:10px 16px 0}
+ #lifts li{display:flex;justify-content:space-between}#lifts .open{font-weight:900}#lifts li:not(.open){color:var(--shut)}
+ #cams{order:5;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:22px 16px 6px}
+ .cam:not(.big){position:relative;inset:auto;width:auto;padding:0;box-shadow:none}
+ .cam:not(.big) figcaption{font-size:14px;line-height:28px;padding:0}
+ .note{order:6;position:static;text-align:left!important;padding:8px 16px 0;max-width:none;color:var(--shut)}
+}
+/* The map's camera labels open these; the pictures only show in the page when there is no map. */
+@media(max-width:1240px){body:not(.no-gl) #cams{display:contents}body:not(.no-gl) .cam:not(.big){display:none}}
+@media(max-width:600px){.level dd{display:block}.level dd small{display:block;line-height:1.2}.snow .icon{width:19px;height:19px;margin-bottom:0}#days button span .icon{display:block;margin:2px auto 0;width:18px;height:18px}}
+@media(min-width:700px) and (max-width:1240px){#cams{grid-template-columns:repeat(4,1fr)}}
+.no-gl #levels{position:absolute;inset:auto 36px 150px;display:flex;justify-content:space-around}
+.no-gl #cams{position:absolute;inset:130px 36px auto;display:flex;gap:16px}
+.no-gl .level,.no-gl .cam:not(.big){position:static}
+@media(min-width:1241px){.no-gl #sign{right:0;top:36%;width:auto}.no-gl #lifts{clip-path:none;height:auto;right:36px;bottom:560px;width:380px;color:var(--ink);font-weight:700;display:grid;grid-template-columns:1fr 1fr;gap:2px 20px}.no-gl #lifts li{display:flex;justify-content:space-between}}
+@media(max-width:1240px){.no-gl #scene{height:200px}.no-gl #levels,.no-gl #cams{position:static;display:grid}.no-gl .cam:not(.big){position:relative}#plain{left:16px;right:16px;top:110px}}
+</style>
+<main>
+  <div id="scene">
+    <svg id="sky" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 100 100"></svg>
+    <h1>Furano</h1>
+    <canvas id="gl" tabindex="0" role="img"></canvas>
+    <svg id="marks" aria-hidden="true"></svg>
+    <div id="tags" aria-hidden="true"></div>
+    <p id="sign"></p>
+    <div id="pins"></div>
+    <button class="daily">SnowJapan daily report</button>
+    <div id="turn">
+      <button data-turn="-12" aria-label="Turn left"><svg viewBox="0 0 22 22"><path d="M20 11H3M10 4L3 11L10 18"/><path d="M20 11H3M10 4L3 11L10 18"/></svg></button>
+      <button data-turn="12" aria-label="Turn right"><svg viewBox="0 0 22 22"><path d="M2 11H19M12 4L19 11L12 18"/><path d="M2 11H19M12 4L19 11L12 18"/></svg></button>
+      <button data-turn="0" class="halo">Front view</button>
+    </div>
+    <p id="when" role="status">Loading the forecast</p>
+  </div>
+  <div id="levels"></div>
+  <div id="cams"></div>
+  <footer id="band">
+    <div id="days" role="group" aria-label="Choose a day"></div>
+    <div id="report"></div>
+    <ul id="lifts" aria-label="Lifts"></ul>
+    <p class="note" id="source"></p>
+    <p class="note" id="credit">Terrain: GSI Japan. Runs and lifts: © OpenStreetMap contributors, without D2 and K3. The hazy hills at the sides are imagined.</p>
+  </footer>
+</main>
+<dialog id="daily" aria-label="SnowJapan daily report">
+  <p><a href="https://www.snowjapan.com/daily-snow-and-weather-reports/furano-now-latest-report" target="_blank" rel="noopener">Open on SnowJapan</a><button>Close</button></p>
+  <iframe title="Furano Now, SnowJapan’s latest report"></iframe>
+</dialog>
+<script type="module">
+import { load, LEVELS, CAMS, mountCams, resort, n0, amt, deg, m10, statusDate, statusSource, liftState, openRuns, switcher } from './data.js';
+import T from './terrain.js';
+
+const $ = (s) => document.querySelector(s);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const random = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const narrow = matchMedia('(max-width:1240px)'), small = () => narrow.matches;
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+
+// ---------- the ground: a 25 m grid, rows running west to east, columns south to north ----------
+const { nlat: C, nlon: R, bounds: B } = T;
+const CELL = 25, RIDGE = 1130, VALLEY = 235;
+const raw = new Uint16Array(Uint8Array.from(atob(T.heights), (c) => c.charCodeAt(0)).buffer);
+function soften(src, times) {
+  for (; times; times--) {
+    const out = new Float32Array(src.length);
+    for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      let sum = 0, n = 0;
+      for (let a = Math.max(0, r - 1); a <= Math.min(R - 1, r + 1); a++) for (let b = Math.max(0, c - 1); b <= Math.min(C - 1, c + 1); b++) { sum += src[a * C + b]; n++; }
+      out[r * C + c] = sum / n;
+    }
+    src = out;
+  }
+  return src;
+}
+const ground = soften(raw, 1);
+// Past the north and south edges the ground is mirrored and sinks away, so the hills run on into the haze.
+const sample = (grid, r, c) => {
+  r = clamp(r, 0, R - 1.001); c = clamp(c < 0 ? -c : c > C - 1 ? 2 * (C - 1) - c : c, 0, C - 1.001);
+  const a = r | 0, b = c | 0, u = r - a, v = c - b, i = a * C + b;
+  return (grid[i] * (1 - v) + grid[i + 1] * v) * (1 - u) + (grid[i + C] * (1 - v) + grid[i + C + 1] * v) * u;
+};
+const height = (r, c) => { const past = Math.max(0, -c, c - C + 1); return VALLEY + (sample(ground, r, c) - VALLEY) * Math.max(0, 1 - past / 90); };
+
+// Morning light from the south-east, with the shadows the ridges throw.
+const light = (() => {
+  const broad = soften(raw, 3), out = new Float32Array(R * C);
+  for (let r = 0; r < R; r++) for (let c = 0, horizon = 0; c < C; c++) {
+    const i = r * C + c, z = broad[i];
+    const north = (broad[r * C + Math.min(C - 1, c + 1)] - broad[r * C + Math.max(0, c - 1)]) / (2 * CELL);
+    const east = (broad[Math.min(R - 1, r + 1) * C + c] - broad[Math.max(0, r - 1) * C + c]) / (2 * CELL);
+    horizon = Math.max(z, horizon - 9);
+    const facing = (.78 * north - .3 * east + .55) / Math.hypot(north, east, 1);
+    out[i] = facing * (1 - .5 * clamp((horizon - z) / 40));
+  }
+  return soften(out, 1);
+})();
+
+// ---------- the world, in kilometres: x runs north, y up, z east towards the viewer ----------
+const WIDE = (B.n - B.s) * 111, DEEP = (B.e - B.w) * 81;
+const X = (c) => c / (C - 1) * WIDE, ZED = (r) => r / (R - 1) * DEEP;
+const cell = ([lat, lon]) => [(lon - B.w) / (B.e - B.w) * (R - 1), (lat - B.s) / (B.n - B.s) * (C - 1)];
+const heightAt = (x, z) => height(z / DEEP * (R - 1), x / WIDE * (C - 1)) / 1000;
+const spot = (p, lift = 0) => { const [r, c] = cell(p); return [X(c), (height(r, c) + lift) / 1000, ZED(r)]; };
+const between = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
+// ---------- the view: from the town looking west, so south is on the left ----------
+const TURN = 35, FAR = 9;
+const home = () => ({ yaw: 0, tilt: small() ? 20 : 14 });
+const view = { ...home(), sheet: 0 }, goal = { ...view };
+let W = 1, H = 1, eye;
+function aim() {
+  const a = view.yaw * Math.PI / 180, t = view.tilt * Math.PI / 180;
+  const back = [Math.sin(a) * Math.cos(t), Math.sin(t), Math.cos(a) * Math.cos(t)], right = [Math.cos(a), 0, -Math.sin(a)];
+  const top = [back[1] * right[2], back[2] * right[0] - back[0] * right[2], -back[1] * right[0]];
+  const scale = W / (small() ? 3.6 : 4.3), tall = .48 * H / scale; // heights are stretched to fill the picture
+  const middle = [small() ? 2.8 : 2.45, .5 * tall, 3.1], cx = W / 2, cy = H * .55;
+  const from = (axis, p) => axis[0] * (p[0] - middle[0]) + axis[1] * (p[1] * tall - middle[1]) + axis[2] * (p[2] - middle[2]);
+  const near = .2, far = 2.4, za = (far + near) / (far - near), zb = -2 * far * near / (far - near);
+  // Each row of the matrix is a mix of right, top and depth, moved so that `middle` lands at (cx, cy).
+  const row = (kr, kt, kw, add) => { const v = [0, 1, 2].map((i) => kr * right[i] + kt * top[i] - kw * back[i] / FAR); return [v[0], v[1] * tall, v[2], kw + add - v[0] * middle[0] - v[1] * middle[1] - v[2] * middle[2]]; };
+  const rows = [row(2 * scale / W, 0, 2 * cx / W - 1, 0), row(0, 2 * scale / H, 1 - 2 * cy / H, 0), row(0, 0, za, zb), row(0, 0, 1, 0)];
+  eye = {
+    back: [back[0], back[1] / tall, back[2]], right, tall, scale, matrix: new Float32Array(16).map((_, i) => rows[i % 4][i >> 2]),
+    at: [middle[0] + back[0] * FAR, (middle[1] + back[1] * FAR) / tall, middle[2] + back[2] * FAR],
+    see: (p) => { const w = 1 - from(back, p) / FAR; return { x: cx + from(right, p) * scale / w, y: cy - from(top, p) * scale / w }; },
+  };
+}
+// Is a hillside between this point and the viewer?
+const hidden = (p) => {
+  for (let s = .015; s < .5; s += .008) { const q = between(p, eye.at, s); if (heightAt(q[0], q[2]) > q[1] + .012) return true; }
+  return false;
+};
+
+// ---------- what is painted ----------
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+const INK = rgb('#10284f'), SNOW = rgb('#fcfdfb'), SHUT = rgb('#4d6180'), GRADE = [null, rgb('#0b8a55'), rgb('#cf1745'), rgb('#14161c')];
+
+function land() {
+  const steps = (from, to, by) => Array.from({ length: Math.floor((to - from) / by) + 1 }, (_, i) => from + i * by);
+  const cols = [...steps(-128, -4, 4), ...steps(0, C - 1, 1), ...steps(C + 3, C + 127, 4)], rows = [...steps(0, R - 1, 1), ...steps(R + 3, R + 119, 4)];
+  const out = [], index = [];
+  for (const r of rows) for (const c of cols) out.push(X(c), height(r, c) / 1000, ZED(r), sample(light, r, c));
+  for (let i = 0; i < rows.length - 1; i++) for (let k = 0; k < cols.length - 1; k++) { const a = i * cols.length + k, b = a + cols.length; index.push(a, b, a + 1, a + 1, b, b + 1); }
+  return { data: out, index };
+}
+
+function woods() {
+  const cleared = new Uint8Array(R * C); // the pistes and the lift lines
+  for (const line of [...Object.values(T.runs).flat(), ...Object.values(T.lifts)]) line.slice(1).forEach((q, k) => {
+    const a = cell(line[k]), b = cell(q), n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 2) + 1;
+    for (let i = 0; i <= n; i++) for (let dr = -1; dr <= 2; dr++) for (let dc = -1; dc <= 1; dc++) {
+      const r = Math.round(a[0] + (b[0] - a[0]) * i / n) + dr, c = Math.round(a[1] + (b[1] - a[1]) * i / n) + dc;
+      if (r >= 0 && c >= 0 && r < R && c < C) cleared[r * C + c] = 1;
+    }
+  });
+  const rnd = random(7), out = [];
+  for (let i = 0; i < 70000; i++) {
+    const r = rnd() * (R + 20), c = rnd() * (C + 140) - 70, z = height(r, c), lean = rnd(), size = rnd();
+    const slope = Math.hypot(height(r + 1, c) - height(r - 1, c), height(r, c + 1) - height(r, c - 1));
+    // Woods gather in masses and thin out towards the ridge and the fields.
+    const wood = Math.sin(r * .13 + Math.sin(c * .09) * 2) + Math.sin(c * .17 + r * .05) + clamp(slope / 14, 0, 1.3) - clamp((z - 850) / 160, 0, 2);
+    if (wood < lean * 1.6 || slope < 4 || (c >= 0 && c < C - .5 && r < R - .5 && cleared[Math.round(r) * C + Math.round(c)])) continue;
+    out.push(X(c), z / 1000, ZED(r), (.016 + r / R * .026) * (.75 + size * .5));
+  }
+  return out;
+}
+// One conifer: two tiers, each dark with a lit left side. Across, up, and lit or not.
+const CONIFER = [[0, .34, .62], [.34, .24, .66]].flatMap(([up, half, tall]) => [[1, 0], [-.25, 1]].flatMap(([to, lit]) => [-half, up, lit, half * to, up, lit, 0, up + tall, lit]));
+
+// Ribbons of constant width on screen: both ends, corner, distance along, colour, width, dash and gap.
+function ribbons() {
+  const out = [];
+  const add = (points, color, width, dash = 0, gap = 0) => { let along = 0; points.slice(1).forEach((b, i) => {
+    const a = points[i], len = Math.hypot(...b.map((v, k) => v - a[k]));
+    for (const [end, side] of [[0, -1], [0, 1], [1, -1], [1, -1], [0, 1], [1, 1]]) out.push(...a, ...b, end, side, along + end * len, ...color, width, dash, gap);
+    along += len;
+  }); };
+  const drape = (line) => line.slice(1).flatMap((q, k) => [0, .25, .5, .75, 1].map((t) => spot(between(line[k], q, t), 4)));
+  const runs = [...resort.runs].sort((a, b) => (a.status !== 'closed') - (b.status !== 'closed'));
+  for (const run of runs) for (const line of T.runs[run.id] ?? []) add(drape(line), run.status === 'closed' ? rgb('#e6edf3') : SNOW, run.status === 'closed' ? 9 : 13);
+  for (const run of runs) for (const line of T.runs[run.id] ?? []) {
+    if (run.status === 'closed') add(drape(line), rgb('#5d7596'), 1.6, .006, .018); else add(drape(line), GRADE[run.level], 5, ...(run.status === 'part' ? [.03, .024] : []));
+  }
+  for (const lift of resort.lifts) {
+    const [a, b] = [T.lifts[lift.id][0], T.lifts[lift.id].at(-1)].map((p) => spot(p, 18));
+    const wire = Array.from({ length: 41 }, (_, i) => { const p = between(a, b, i / 40); return [p[0], Math.max(p[1], heightAt(p[0], p[2]) + .018), p[2]]; });
+    if (lift.open) add(wire, SNOW, 5);
+    add(wire, lift.open ? INK : SHUT, lift.open ? 2.4 : 1.3, ...(lift.open ? [] : [.018, .018]));
+  }
+  return out;
+}
+
+const SHEET = { x0: .75, x1: 4.3, z0: .9, z1: 5.05 };
+const FLAKES = 4200;
+const flakes = () => { const rnd = random(3); return Array.from({ length: FLAKES }, () => { const x = -.6 + rnd() * 6.2, z = .8 + rnd() * 6.4; return [x, z, heightAt(x, z), rnd(), rnd()]; }).flat(); };
+
+// Five flat inks per ground, like the separations of a printed poster.
+const COLD = [[70, 112, 168], [122, 160, 204], [173, 201, 227], [218, 232, 242], [252, 253, 251]];
+const THAW = [[139, 124, 150], [199, 160, 148], [240, 196, 120], [252, 224, 156], [255, 242, 204]];
+const inks = (list) => `vec3[5](${list.map((c) => `vec3(${c.map((v) => (v / 255).toFixed(4))})`)})`;
+
+// Lettering sits on open, sunlit snow: `calm` is 1 there, and no trees grow.
+const CALM = `uniform vec4 open[5];float calm(vec2 s){float most=0.;for(int i=0;i<5;i++)if(open[i].z>0.)most=max(most,clamp((1.3-length((s-open[i].xy)/open[i].zw)*1.5+sin(s.x*.05+s.y*.03)*.06)*1.6,0.,1.));return most;}`;
+// Haze thickens with distance and beyond the edges of the map.
+const HAZE = `uniform vec3 haze;uniform float gloom;float beyond(vec3 p){return max(0.,abs(p.x-${(WIDE / 2).toFixed(3)})-${(WIDE / 2).toFixed(3)});}
+  vec3 far(vec3 col,vec3 p){return mix(mix(col,vec3(.84,.886,.94),clamp(1.-p.z/${DEEP.toFixed(2)},0.,1.)*.22+gloom*.1),haze,smoothstep(0.,1.7,beyond(p)));}
+  float solid(vec3 p){return 1.-smoothstep(1.2,2.4,beyond(p));}`;
+const SHADERS = {
+  land: [`in vec4 p;uniform mat4 m;out vec3 P;out float lit;void main(){P=p.xyz;lit=p.w;gl_Position=m*vec4(p.xyz,1);}`,
+    `in vec3 P;in float lit;uniform vec2 size;uniform float px,pen,freeze;${CALM}${HAZE}out vec4 o;
+    float hash(vec2 q){q=fract(q*vec2(.1031,.1130));q+=dot(q,q.yx+33.33);return fract((q.x+q.y)*q.x);}
+    float brush(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
+    const vec3 COLD[5]=${inks(COLD)};const vec3 THAW[5]=${inks(THAW)};
+    void main(){
+      vec2 s=vec2(gl_FragCoord.x/px,size.y-gl_FragCoord.y/px);float alt=P.y*1000.,clear=calm(s);
+      float l=lit*(1.-.35*gloom)+.2*gloom+(hash(floor(P.xz*330.))-.5)*.07+(brush(P.xz*vec2(26,9))-.5)*.07;
+      int tone=int(clamp(floor(l*5.6+clear*2.4),0.,4.));
+      vec3 col=far(alt<freeze?THAW[tone]:COLD[tone],P);
+      float d=abs(alt-freeze)/max(fwidth(alt),1e-4)/pen,edge=(1.-smoothstep(.3,1.,beyond(P)))*(1.-smoothstep(.4,.9,clear));
+      col=mix(col,vec3(.988,.992,.984),(1.-smoothstep(4.2,5.2,d))*edge);col=mix(col,vec3(.933,.353,.071),(1.-smoothstep(2.1,2.9,d))*edge);
+      o=vec4(col,1)*solid(P);}`],
+  tree: [`in vec3 q;in vec4 at;uniform mat4 m;uniform vec3 right;uniform vec2 size;uniform float tall,fat,freeze;${CALM}${HAZE}out vec4 K;
+    void main(){vec4 b=m*vec4(at.xyz,1);vec2 s=(b.xy/b.w*vec2(.5,-.5)+.5)*size;
+      float k=calm(s)>.25||abs(at.y*1000.-freeze)<9.?0.:at.w*fat,near=clamp(at.z/${DEEP.toFixed(2)},0.,1.);
+      vec3 col=(q.z>.5?mix(vec3(128,166,172),vec3(60,118,102),near):mix(vec3(72,112,128),vec3(16,66,70),near))/255.;
+      K=vec4(mix(col,haze,smoothstep(0.,1.7,beyond(at.xyz))),1)*solid(at.xyz);gl_Position=m*vec4(at.xyz+right*q.x*k+vec3(0,q.y*k/tall,0),1);}`,
+    `in vec4 K;out vec4 o;void main(){o=K;}`],
+  // Pulled a little towards the viewer, so nearby trees never cover a run but ridges still do.
+  ribbon: [`in vec3 a,b;in vec2 corner;in float along;in vec3 c;in float width;in vec2 dash;uniform mat4 m;uniform vec3 back;uniform vec2 size;uniform float fat;out vec3 K;out float D;out vec2 G;
+    void main(){vec4 A=m*vec4(a,1),E=m*vec4(b,1);vec2 d=(E.xy/E.w-A.xy/A.w)*size;d=length(d)>1e-4?normalize(d):vec2(0,1);
+      vec4 q=mix(A,E,corner.x),n=m*vec4(mix(a,b,corner.x)+back*(.14-width*.004),1);float w=max(1.,width*fat);
+      q.xy+=(vec2(-d.y,d.x)*corner.y*w+d*(corner.x*2.-1.)*(dash.x>0.?0.:w*.4))/size*q.w;q.z=n.z/n.w*q.w;K=c;D=along;G=dash;gl_Position=q;}`,
+    `in vec3 K;in float D;in vec2 G;out vec4 o;void main(){if(G.x>0.&&mod(D,G.x+G.y)>G.x)discard;o=vec4(K,1);}`],
+  sheet: [`in vec2 p;uniform mat4 m;uniform float y;out vec2 P;void main(){P=p;gl_Position=m*vec4(p.x,y,p.y,1);}`,
+    // Its edges melt away, so the only hard orange line is the freezing line on the slopes.
+    `in vec2 P;uniform float strength;out vec4 o;void main(){
+      vec2 e=min(P-vec2(${SHEET.x0},${SHEET.z0}),vec2(${SHEET.x1},${SHEET.z1})-P);
+      o=vec4(1.,.55,.28,1)*.32*smoothstep(0.,.7,e.x)*smoothstep(0.,.7,e.y)*strength;}`],
+  fall: [`in vec2 p;in vec3 g;uniform mat4 m;uniform float time,freeze,rain,px,wind,fat;uniform vec3 amount;out float R;
+    float at(float h){return h<.65?mix(amount.z,amount.y,clamp((h-.25)/.4,0.,1.)):mix(amount.y,amount.x,clamp((h-.65)/.424,0.,1.));}
+    void main(){float span=1.9-g.x,h=1.9-mod(g.y*span+time*(rain>0.?.62:.05+.04*g.z),span);
+      bool show=g.z<clamp(at(h)/16.,0.,1.)&&!(rain>0.&&h*1000.>freeze);
+      float x=mod(p.x+.6+time*wind+sin(time*.7+g.y*40.)*.02,6.2)-.6;vec4 q=m*vec4(x,h,p.y,1);
+      R=rain;gl_Position=show?q:vec4(2,2,2,1);gl_PointSize=(rain>0.?9.:2.+7.*pow(fract(g.z*91.),2.5))*fat*px/q.w;}`,
+    `in float R;out vec4 o;void main(){vec2 q=gl_PointCoord-.5;
+      if(R>0.)o=vec4(.18,.37,.59,1)*(1.-smoothstep(.05,.1,abs(q.x+q.y*.15)))*(1.-smoothstep(.35,.5,abs(q.y)));
+      else o=vec4(1.-smoothstep(.36,.5,length(q)));}`],
+};
+
+// ---------- WebGL ----------
+const canvas = $('#gl'), gl = canvas.getContext('webgl2', { antialias: true });
+const FLOAT = 4;
+// Compiles a program and returns a function that draws it. `each` holds values that change once per copy.
+function part(name, { data, layout, index, each, eachLayout }) {
+  const program = gl.createProgram();
+  [gl.VERTEX_SHADER, gl.FRAGMENT_SHADER].forEach((type, i) => {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, `#version 300 es\nprecision highp float;\n${SHADERS[name][i]}`); gl.compileShader(s); gl.attachShader(program, s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(`${name}: ${gl.getShaderInfoLog(s)}`);
+  });
+  gl.linkProgram(program);
+  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(`${name}: ${gl.getProgramInfoLog(program)}`);
+  const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+  const fill = (values, shape, perCopy) => {
+    const stride = Object.values(shape).reduce((a, b) => a + b); let offset = 0;
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(values), gl.STATIC_DRAW);
+    for (const [key, n] of Object.entries(shape)) { const l = gl.getAttribLocation(program, key); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, stride * FLOAT, offset * FLOAT); gl.vertexAttribDivisor(l, perCopy); offset += n; }
+    return values.length / stride;
+  };
+  const count = fill(data, layout, 0), copies = each ? fill(each, eachLayout, 1) : 0, where = {};
+  if (index) { gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(index), gl.STATIC_DRAW); }
+  return (mode, uniforms, share = 1) => {
+    gl.useProgram(program); gl.bindVertexArray(vao);
+    for (const [key, v] of Object.entries(uniforms)) {
+      const l = where[key] ??= gl.getUniformLocation(program, key);
+      if (key === 'm') gl.uniformMatrix4fv(l, false, v); else if (key === 'open') gl.uniform4fv(l, v); else if (v.length) gl[`uniform${v.length}fv`](l, v); else gl.uniform1f(l, v);
+    }
+    if (index) gl.drawElements(mode, index.length, gl.UNSIGNED_INT, 0); else if (each) gl.drawArraysInstanced(mode, 0, count, Math.floor(copies * share)); else gl.drawArrays(mode, 0, Math.floor(count * share));
+  };
+}
+let scene;
+function build() {
+  scene = {
+    land: part('land', { ...land(), layout: { p: 4 } }),
+    trees: part('tree', { data: CONIFER, layout: { q: 3 }, each: woods(), eachLayout: { at: 4 } }),
+    ribbons: part('ribbon', { data: ribbons(), layout: { a: 3, b: 3, corner: 2, along: 1, c: 3, width: 1, dash: 2 } }),
+    sheet: part('sheet', { data: [SHEET.x0, SHEET.z0, SHEET.x1, SHEET.z0, SHEET.x0, SHEET.z1, SHEET.x1, SHEET.z1], layout: { p: 2 } }),
+    fall: part('fall', { data: flakes(), layout: { p: 2, g: 3 } }),
+  };
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+}
+
+let data, day = 0, clock = 0, clearings = new Float32Array(20), air = { gloom: .4, haze: [1, 1, 1] };
+const today = () => data?.days[day];
+const amounts = (key) => LEVELS.map((l) => today()?.at[l.id][key] ?? 0);
+const falling = () => [...amounts('snow'), ...amounts('rain')].some((v) => v >= .05);
+
+function draw() {
+  const px = Math.min(2, devicePixelRatio || 1), known = today()?.freezeHigh != null, s = small();
+  const all = { m: eye.matrix, px, pen: px * (s ? .6 : 1), size: [W, H], freeze: known ? view.sheet : -999, open: clearings, ...air };
+  const use = (...keys) => Object.fromEntries(keys.map((k) => [k, all[k]]));
+  gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  scene.land(gl.TRIANGLES, use('m', 'px', 'pen', 'size', 'freeze', 'open', 'haze', 'gloom'));
+  scene.trees(gl.TRIANGLES, { ...use('m', 'size', 'freeze', 'open', 'haze'), right: eye.right, tall: eye.tall, fat: clamp(210 / eye.scale, 1, 1.9) }, s ? .6 : 1);
+  gl.depthMask(false);
+  const share = clamp(W * H / 1.1e6, .25, 1);
+  const fall = { ...use('m', 'px'), time: clock, wind: (today()?.at.top.wind ?? 0) * .0025, fat: s ? .8 : 1, freeze: known ? view.sheet : 9999 };
+  scene.fall(gl.POINTS, { ...fall, rain: 0, amount: amounts('snow') }, share);
+  scene.fall(gl.POINTS, { ...fall, rain: 1, amount: amounts('rain') }, share);
+  gl.depthMask(true);
+  scene.ribbons(gl.TRIANGLES, { ...use('m', 'size'), back: eye.back, fat: clamp(eye.scale / 335, .5, 1.3) });
+  // Above the summit there is nothing left for the sheet to cut, so it fades out.
+  const strength = known ? clamp((1350 - view.sheet) / 200) : 0;
+  if (strength) { gl.depthMask(false); scene.sheet(gl.TRIANGLE_STRIP, { ...use('m'), y: view.sheet / 1000, strength }); gl.depthMask(true); }
+}
+
+// ---------- lettering and pictures that follow the mountain ----------
+const STATIONS = (() => {
+  const dh1 = T.lifts.dh1, off = (p) => Math.abs(spot(p)[1] - .65);
+  return { top: spot(T.lifts.dh3.at(-1)), mid: spot(dh1.reduce((a, p) => (off(p) < off(a) ? p : a))), base: spot(T.lifts.ropeway[0]) };
+})();
+const OPEN_PATHS = [
+  ...resort.runs.filter((r) => r.status !== 'closed').flatMap((r) => T.runs[r.id] ?? []).flatMap((l) => l.slice(1).flatMap((q, i) => [between(l[i], q, .5), q])),
+  ...resort.lifts.filter((l) => l.open).flatMap((l) => [0, .2, .4, .6, .8, 1].map((t) => between(T.lifts[l.id][0], T.lifts[l.id].at(-1), t))),
+].map((p) => spot(p));
+
+// Lets everything return to its usual place, instead of staying where the last view put it.
+const forget = () => { for (const it of [...items.levels, ...items.cams, ...items.pins, ...items.tags, items.sign]) { it.last = null; it.side = -1; } };
+
+// Offsets to try around a preferred one, nearest first.
+const around = ([x, y], reach, step) => {
+  const out = [];
+  for (let i = -reach; i <= reach; i += step) for (let j = -reach * .7; j <= reach * .7; j += step) out.push({ dx: x + i, dy: y + j, far: Math.hypot(i, j) });
+  return out.sort((a, b) => a.far - b.far);
+};
+const LEVEL_AT = { top: [-330, -50], mid: [190, -48], base: [100, -38] };
+const CAM_AT = { ropeway: [36, -160], stake: [178, -160], zone: [-190, -40], street: [-20, -200] };
+const PIN_AT = { ropeway: [30, -34], stake: [30, -4], zone: [40, 12], street: [-110, -40] }; // narrow screens
+const items = { levels: [], cams: [], pins: [], tags: [], sign: { el: $('#sign'), offsets: around([-160, -84], 320, 40) } };
+
+function makeTags() {
+  const longest = (id) => T.runs[id].reduce((a, b) => (b.length > a.length ? b : a));
+  const add = (html, shut, at, gap) => { const el = document.createElement('div'); el.className = `tag${shut ? ' shut' : ''}`; el.innerHTML = html; $('#tags').append(el); return { el, at, gap }; };
+  const runs = (open) => resort.runs.filter((r) => T.runs[r.id] && (r.status !== 'closed') === open).map((r) => { const l = longest(r.id); return { ...add(open ? `<b>${r.id}</b>` : r.id, !open, spot(l[Math.floor(l.length * .55)], 5), 10), run: true }; });
+  const lifts = (open) => resort.lifts.filter((l) => l.open === open).map((l) => ({ ...add(`<b>${l.name}</b><br>${liftState(l)}`, !open, spot(T.lifts[l.id].at(-1), 18), 12), main: l.open || l.id === 'gondola' }));
+  const names = LEVELS.map((l) => ({ ...add(`<b>${l.name}</b>`, false, STATIONS[l.id], 15), station: true }));
+  items.tags = [...names, ...lifts(true), ...runs(true), ...lifts(false), ...runs(false)];
+}
+const measure = () => [...items.levels, ...items.cams, ...items.pins, ...items.tags, items.sign].forEach((it) => { if (!it.el.classList.contains('big')) { it.w = it.el.offsetWidth; it.h = it.el.offsetHeight; } });
+
+function arrange() {
+  const s = small(), taken = [], paths = OPEN_PATHS.map(eye.see), marks = [];
+  const hit = (b) => taken.some((t) => b[0] < t[2] + 5 && b[2] > t[0] - 5 && b[1] < t[3] + 3 && b[3] > t[1] - 3);
+  const move = (el, x, y) => { el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`; };
+  // The free place nearest the preferred one that covers least of the open runs. Staying put is worth a little.
+  const settle = (it, at) => {
+    let best, least = Infinity;
+    for (const o of it.offsets) {
+      if (o.far * .5 - 30 > least) break;
+      const x = clamp(at.x + o.dx, 14, W - it.w - 22), y = clamp(at.y + o.dy, 14, H - it.h - 10), b = [x, y, x + it.w, y + it.h];
+      if (hit(b)) continue;
+      const cost = o.far * .5 + Math.hypot(x - at.x - o.dx, y - at.y - o.dy) * .3 + paths.filter((p) => p.x > x - 8 && p.x < b[2] + 8 && p.y > y - 8 && p.y < b[3] + 8).length * 9 + (at.x > x && at.x < b[2] && at.y > y && at.y < b[3] ? 90 : 0) - (it.last === o ? 30 : 0);
+      if (cost < least) { least = cost; best = { o, b }; }
+    }
+    if (!best) return null;
+    it.last = best.o; taken.push(best.b);
+    return best.b;
+  };
+  const lead = (p, b, color) => marks.push(`<path d="M${p.x},${p.y}L${clamp(p.x, b[0] - 3, b[2] + 3)},${clamp(p.y, b[1] + 4, b[3] - 4)}" stroke="var(--snow)" stroke-width="4"/><path d="M${p.x},${p.y}L${clamp(p.x, b[0] - 3, b[2] + 3)},${clamp(p.y, b[1] + 4, b[3] - 4)}" stroke="${color}" stroke-width="1.5"/>`);
+  const box = (el) => { const a = el.getBoundingClientRect(), b = canvas.getBoundingClientRect(); return [a.left - b.left, a.top - b.top, a.right - b.left, a.bottom - b.top]; };
+  for (const el of [$('h1'), $('#when'), $('.daily'), ...$('#turn').children]) if (el.style.visibility !== 'hidden') taken.push(box(el));
+
+  clearings = new Float32Array(20);
+  const clear = (b, i) => clearings.set([(b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0], b[3] - b[1]], i * 4);
+  const placeSign = () => {
+    if (!today()) return;
+    const b = s ? box(items.sign.el) : settle(items.sign, eye.see(signSpot(today().freezeHigh)));
+    if (!b) return;
+    if (s) taken.push(b); else move(items.sign.el, b[0], b[1]);
+    clear(s ? [W * .25, b[1] - 6, W * .75, b[3] + 6] : b, 3);
+  };
+  if (s) placeSign();
+  for (const p of Object.values(STATIONS).map(eye.see)) taken.push([p.x - 9, p.y - 9, p.x + 9, p.y + 9]);
+  if (!s) {
+    items.levels.forEach((it, i) => {
+      const p = eye.see(STATIONS[it.id]), b = settle(it, p);
+      if (b) { move(it.el, b[0], b[1]); clear(b, i); lead(p, b, 'var(--ink)'); }
+    });
+    placeSign();
+    for (const it of items.cams) {
+      const p = eye.see(it.at), b = settle(it, p);
+      if (!b) continue;
+      it.el.style.setProperty('--x', `${b[0]}px`); it.el.style.setProperty('--y', `${b[1]}px`);
+      const seen = !hidden(it.at);
+      lead(p, b, seen ? 'var(--line)' : 'var(--shut)');
+      if (seen) marks.push(`<circle cx="${p.x}" cy="${p.y}" r="5" fill="var(--line)" stroke="var(--snow)" stroke-width="2"/>`);
+    }
+  }
+  for (const it of items.tags) {
+    const p = eye.see(it.at), g = it.gap, wanted = s ? it.station || it.main : !it.station;
+    const places = [[g, -it.h / 2], [-g - it.w, -it.h / 2], [-it.w / 2, -it.h - g + 2], [-it.w / 2, g], [-g - it.w, 3], [-g - it.w, -it.h - 3], [g, 3], [g, -it.h - 3], [g, 12]].map(([dx, dy]) => [p.x + dx, p.y + dy, p.x + dx + it.w, p.y + dy + it.h]);
+    const fits = (b) => b[0] > 4 && b[1] > 4 && b[2] < W - 4 && b[3] < H - 4 && !hit(b);
+    // The side that covers least of the open runs, keeping the last one when it is as good.
+    const covers = (b, i) => paths.filter((q) => q.x > b[0] - 3 && q.x < b[2] + 3 && q.y > b[1] && q.y < b[3]).length + i * .1 - (i === it.side ? 1.5 : 0);
+    const free = wanted && !hidden(it.at) ? places.map((b, i) => ({ i, cost: fits(b) ? covers(b, i) : Infinity })).sort((a, b) => a.cost - b.cost)[0] : null;
+    it.side = free && free.cost < Infinity ? free.i : -1;
+    it.el.style.visibility = it.side < 0 ? 'hidden' : '';
+    if (it.side >= 0) { move(it.el, places[it.side][0], places[it.side][1]); taken.push(places[it.side]); }
+  }
+  if (s) for (const it of items.pins) {
+    const p = eye.see(it.at), b = settle(it, p), seen = !hidden(it.at);
+    it.el.style.visibility = b ? '' : 'hidden';
+    if (!b) continue;
+    move(it.el, b[0], b[1]);
+    lead(p, b, seen ? 'var(--line)' : 'var(--shut)');
+    if (seen) marks.push(`<circle cx="${p.x}" cy="${p.y}" r="4" fill="var(--line)" stroke="var(--snow)" stroke-width="2"/>`);
+  }
+  for (const lift of resort.lifts) for (const end of [T.lifts[lift.id][0], T.lifts[lift.id].at(-1)]) {
+    const at = spot(end, 18), p = eye.see(at);
+    if (!hidden(at)) marks.push(`<circle cx="${p.x}" cy="${p.y}" r="${s ? 2.6 : 4.5}" fill="${lift.open ? 'var(--ink)' : 'var(--snow)'}" stroke="${lift.open ? 'var(--snow)' : 'var(--shut)'}" stroke-width="1.5"/>`);
+  }
+  for (const at of Object.values(STATIONS)) { const p = eye.see(at); marks.push(`<circle cx="${p.x}" cy="${p.y}" r="${s ? 5 : 8}" fill="var(--snow)" stroke="var(--ink)" stroke-width="${s ? 3 : 4}" ${hidden(at) ? 'opacity=".45"' : ''}/>`); }
+  $('#marks').innerHTML = marks.join('');
+}
+
+// The freezing label belongs to the line on the open north shoulder, or to the valley when every slope is frozen.
+function signSpot(f) {
+  const x = X(C * .84);
+  if (f == null || f <= VALLEY) return [X(C * .8), .24, DEEP * .92];
+  let z = DEEP;
+  while (z > 0 && heightAt(x, z) * 1000 < f) z -= .02;
+  return [x, Math.min(f / 1000, heightAt(x, z)), z];
+}
+
+// ---------- when to draw ----------
+let onScreen = true, queued = 0, last = 0, stale = true;
+const settled = () => Object.keys(goal).every((k) => view[k] === goal[k]);
+const wake = () => { stale = true; if (scene && !queued && onScreen && !document.hidden) queued = requestAnimationFrame(frame); };
+function frame(now) {
+  queued = 0;
+  const step = Math.min(100, now - last || 16);
+  if (!stale && settled() && now - last < 30) { queued = requestAnimationFrame(frame); return; } // falling snow alone needs 30 frames a second
+  last = now;
+  const turning = view.yaw !== goal.yaw || view.tilt !== goal.tilt;
+  for (const k in goal) { const d = goal[k] - view[k]; view[k] = still.matches || Math.abs(d) < .05 ? goal[k] : view[k] + d * (1 - Math.exp(-step / 160)); }
+  if (!still.matches) clock += step / 1000;
+  if (turning && view.yaw === 0 && view.tilt === home().tilt) forget();
+  if (stale || turning) { aim(); arrange(); }
+  stale = false;
+  draw();
+  if (!settled() || (falling() && !still.matches)) queued = requestAnimationFrame(frame);
+}
+function resize() {
+  const px = Math.min(2, devicePixelRatio || 1), was = home().tilt;
+  W = $('#scene').clientWidth; H = $('#scene').clientHeight;
+  canvas.width = Math.round(W * px); canvas.height = Math.round(H * px);
+  if (goal.yaw === 0) goal.tilt = was;
+  measure(); wake();
+}
+function turn(yaw, tilt = 0) {
+  goal.yaw = clamp(goal.yaw + yaw, -TURN, TURN); goal.tilt = clamp(goal.tilt + tilt, 9, 30);
+  showReset(); wake();
+}
+const reset = () => { Object.assign(goal, home()); showReset(); wake(); };
+const showReset = () => { $('#turn .halo').style.visibility = goal.yaw === 0 && goal.tilt === home().tilt ? 'hidden' : ''; };
+
+function listen() {
+  let from = null;
+  canvas.addEventListener('pointerdown', (e) => { from = [e.clientX, e.clientY]; canvas.setPointerCapture(e.pointerId); });
+  canvas.addEventListener('pointermove', (e) => { if (!from) return; turn((from[0] - e.clientX) * .12, e.pointerType === 'touch' ? 0 : (e.clientY - from[1]) * .08); from = [e.clientX, e.clientY]; });
+  for (const end of ['pointerup', 'pointercancel']) canvas.addEventListener(end, () => { from = null; });
+  canvas.addEventListener('keydown', (e) => {
+    const by = { ArrowLeft: [-7, 0], ArrowRight: [7, 0], ArrowUp: [0, 4], ArrowDown: [0, -4] }[e.key];
+    if (by) turn(...by); else if (e.key === 'Home') reset(); else return;
+    e.preventDefault();
+  });
+  $('#turn').addEventListener('click', (e) => { const by = e.target.closest('button')?.dataset.turn; if (by) { if (+by) turn(+by); else { reset(); canvas.focus({ preventScroll: true }); } } });
+  new ResizeObserver(resize).observe($('#scene'));
+  new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; wake(); }).observe(canvas);
+  document.addEventListener('visibilitychange', wake);
+  still.addEventListener('change', wake);
+  document.fonts.ready.then(() => { measure(); wake(); });
+  canvas.addEventListener('webglcontextlost', plain);
+}
+// Without WebGL the readings stand on their own, with a way to the flat poster.
+function plain() {
+  scene = null; document.body.classList.add('no-gl');
+  $('#scene').insertAdjacentHTML('beforeend', '<p id="plain">This browser can’t draw the mountain in 3D. <a href="map-poster.html">Open the flat poster</a> to see the map.</p>');
+}
+
+// ---------- the day ----------
+function weather(d) {
+  if (!d) return { cloud: .5, gloom: .4, wet: 0 };
+  const sky = data.H.top.weather_code?.slice(d.start + 8, d.start + 17).filter((v) => v != null) ?? [];
+  const cloud = sky.length ? sky.reduce((s, v) => s + ([0, .2, .5][v] ?? 1), 0) / sky.length : .5;
+  return { cloud, gloom: clamp(Math.max(cloud * .55, (d.at.top.snow ?? 0) / 11)), wet: clamp((d.at.mid.rain ?? 0) / 5) };
+}
+function paintSky({ cloud, gloom, wet }) {
+  const ink = (...hex) => { const [clear, storm, rain] = hex.map(rgb); return between(between(clear, storm, gloom), rain, wet * .7); };
+  const css = (c, a = 1) => `rgb(${c.map((v) => Math.round(v * 255)).join(' ')} / ${a})`, set = (k, v) => $('#scene').style.setProperty(k, v);
+  const haze = ink('#f7e3b0', '#d3dae4', '#b9c4c2');
+  set('--sky1', css(ink('#1159a6', '#46587c', '#41555f'))); set('--sky2', css(ink('#6db4dc', '#8c9cb8', '#7d9197'))); set('--sky3', css(haze));
+  set('--cloud', css(ink('#ffffff', '#c3cddc', '#a5b3b5'), .6));
+  air = { gloom, haze };
+  const bands = [[36, 4, 15], [40, 6.6, 20], [18, 8, 11], [9, 3, 14], [30, 10.5, 9], [26, 1.4, 12]].map(([x, y, w]) => (small() ? [x * .75, y, w * .75] : [x, y, w]));
+  $('#sky').innerHTML = bands.slice(0, Math.round(cloud * bands.length)).map(([x, y, w]) => `<rect x="${x}" y="${y}" width="${w}" height="2.6" rx=".9" ry="1.3"/>`).join('');
+}
+
+function freezeWords(d) {
+  const f = d.freezeHigh;
+  if (f == null) return ['Freezing altitude unknown', 'The backup forecast doesn’t include it.'];
+  if (f <= 0) return ['Freezing all the way down', 'The freezing altitude stays below the ground all day.'];
+  const at = (clock) => { const v = data.freeze[d.start + clock]; return v <= 0 ? 'ground level' : `${m10(v)} m`; };
+  const peak = `Highest at ${data.time[data.freeze.indexOf(f, d.start)].slice(11, 16)}.`;
+  return [f <= VALLEY ? `Freezing down to ${m10(f)} m` : `Freezing line ${m10(f)} m`, f > RIDGE ? `Above the summit. ${peak}` : `${peak} At 09:00 ${at(9)}, at 15:00 ${at(15)}.`];
+}
+const ICONS = {
+  snow: '<path d="M10 1.5V18.5M2.6 5.75L17.4 14.25M17.4 5.75L2.6 14.25M7.5 2.5L10 5L12.5 2.5M7.5 17.5L10 15L12.5 17.5"/>',
+  temperature: '<path d="M7 11.5V4a3 3 0 0 1 6 0V11.5a4.3 4.3 0 1 1-6 0Z"/><path d="M10 7V14"/><circle class="solid" cx="10" cy="14.7" r="1.3"/>',
+  rain: '<path class="solid" d="M10 2C10 2 4 8.8 4 12.5a6 6 0 0 0 12 0C16 8.8 10 2 10 2Z"/>',
+  wind: '<path d="M1.5 7.5H11.5A2.7 2.7 0 1 0 8.9 4M1.5 11.5H15.5A2.6 2.6 0 1 1 13 15M1.5 15.5H8"/>',
+  depth: '<path d="M3 2H17M3 18H17M10 5V15M7 7.5L10 4.7L13 7.5M7 12.5L10 15.3L13 12.5"/>',
+  camera: '<path class="solid" d="M2 6H12V14H2Z"/><path class="solid" d="M14.5 9L18 6.5V13.5L14.5 11Z"/>',
+  freezing: '<path d="M1.5 17.5L8 3.5L12 10L14 7L18.5 17.5Z"/><path class="line" d="M1 12H19"/>',
+};
+const icon = (name, label) => `<svg class="icon" viewBox="0 0 20 20" ${label ? `role="img" aria-label="${label}"><title>${label}</title>` : 'aria-hidden="true">'}${ICONS[name]}</svg>`;
+function levelHtml({ id, name, alt }, v) {
+  const deep = resort.depth[id];
+  const rows = [
+    ['temperature', 'High', deg(v.high), `feels ${deg(v.feels)}`],
+    ['rain', 'Rain', `${amt(v.rain)} mm`],
+    ['wind', 'Wind', `${n0(v.wind)} km/h`, v.gust != null && `gusts ${n0(v.gust)}`],
+    deep && ['depth', 'Snow depth', `${deep} cm`, `deep, ${statusDate}`],
+  ].filter(Boolean);
+  return `<section class="level"><h2>${name} <span>${alt.toLocaleString('en-GB')} m</span></h2>
+    <p class="snow">${amt(v.snow)}<small>${icon('snow', 'New snow')}cm</small></p><dl>${rows.map(([symbol, label, value, more]) => `<dt>${icon(symbol, label)}</dt><dd>${value}${more ? ` <small>${more}</small>` : ''}</dd>`).join('')}</dl></section>`;
+}
+function show() {
+  const d = today(), [title, detail] = freezeWords(d);
+  paintSky(weather(d));
+  $('#when').innerHTML = `<strong>${d.name} ${d.num} ${d.month}</strong>Updated ${data.updated} in Japan`;
+  $('#sign').innerHTML = `<strong>${title}</strong>${detail}`;
+  $('#sign').classList.toggle('thaw', d.freezeHigh > VALLEY);
+  $('#levels').innerHTML = LEVELS.map((l) => levelHtml(l, d.at[l.id])).join('');
+  items.levels = LEVELS.map((l, i) => ({ ...items.levels[i], id: l.id, el: $('#levels').children[i], offsets: items.levels[i]?.offsets ?? around(LEVEL_AT[l.id], 420, 30) }));
+  document.querySelectorAll('#days button').forEach((b, i) => b.setAttribute('aria-pressed', i === day));
+  goal.sheet = clamp(d.freezeHigh ?? 0, 100, 1400); // out of sight under the valley floor, or just clear of the summit
+  forget(); measure(); wake();
+}
+
+// ---------- webcams ----------
+let opener = null; // the pin to go back to when its camera closes
+function enlarge(cam, open) {
+  document.querySelectorAll('.cam.big').forEach((el) => el !== cam && enlarge(el, false));
+  const button = cam.querySelector('button'), name = CAMS[[...cam.parentNode.children].indexOf(cam)].name;
+  cam.classList.toggle('big', open);
+  cam.querySelector('.cam-view').inert = !open;
+  cam.querySelector('a').tabIndex = open ? 0 : -1;
+  button.textContent = open ? 'Close' : '';
+  button.setAttribute('aria-label', open ? `Close ${name} camera` : `Enlarge ${name} camera`);
+  if (!open) { opener?.focus({ preventScroll: true }); opener = null; }
+}
+mountCams($('#cams'));
+document.querySelectorAll('.cam').forEach((cam, i) => {
+  cam.append(document.createElement('button'));
+  enlarge(cam, false);
+  cam.querySelector('button').onclick = () => enlarge(cam, !cam.classList.contains('big'));
+  const pin = document.createElement('button');
+  pin.className = 'pin'; pin.innerHTML = `${icon('camera')}${CAMS[i].name}`;
+  pin.onclick = (e) => { e.stopPropagation(); enlarge(cam, true); opener = pin; cam.querySelector('button').focus({ preventScroll: true }); };
+  $('#pins').append(pin);
+  items.pins.push({ el: pin, at: spot(CAMS[i].at), offsets: around(PIN_AT[CAMS[i].id], 160, 10) });
+  items.cams.push({ el: cam, at: spot(CAMS[i].at), offsets: around(CAM_AT[CAMS[i].id], 320, 40) });
+});
+addEventListener('click', (e) => { const big = $('.cam.big'); if (big && !big.contains(e.target)) enlarge(big, false); });
+addEventListener('keydown', (e) => { const big = $('.cam.big'); if (big && e.key === 'Escape') enlarge(big, false); });
+
+// SnowJapan's own page, loaded only when opened and at most once an hour.
+const daily = $('#daily');
+let dailyAt = 0;
+$('.daily').onclick = () => {
+  if (Date.now() - dailyAt > 3600e3) { daily.querySelector('iframe').src = daily.querySelector('a').href; dailyAt = Date.now(); }
+  daily.showModal();
+};
+daily.onclick = (e) => { if (e.target === daily || e.target.closest('button')) daily.close(); };
+
+$('#report').innerHTML = `<p>${openRuns} of ${resort.runs.length} runs open. ${statusSource}</p>
+  <p id="key"><span><i style="background:var(--easy)"></i>Beginner</span><span><i style="background:var(--mid)"></i>Intermediate</span><span><i style="background:var(--hard)"></i>Advanced</span><span><i class="part"></i>Part open</span><span><i class="closed"></i>Closed</span></p>`;
+$('#lifts').innerHTML = resort.lifts.map((l) => `<li class="${l.open ? 'open' : ''}">${l.name}<span>${liftState(l)}</span></li>`).join('');
+canvas.setAttribute('aria-label', `Painted map of the mountain. Arrow keys turn it, Home returns to the front. Open runs: ${resort.runs.filter((r) => r.status !== 'closed').map((r) => r.id + (r.status === 'part' ? ' (partly)' : '')).join(', ')}.`);
+switcher('map-poster-3d');
+
+paintSky(weather());
+if (gl) {
+  build(); makeTags(); showReset(); listen();
+  if (!still.matches) view.yaw = -9; // settles to the front as the page opens
+} else plain();
+load().then((d) => {
+  data = d;
+  $('#days').innerHTML = d.days.map((x) => `<button>${x.name} <strong>${icon('snow', 'New snow')}${amt(x.at.top.snow)}<small> cm</small></strong><span>${icon('freezing', 'Freezing altitude')}<i>Freezing at </i>${x.freezeHigh == null ? '–' : x.freezeHigh <= 0 ? 'ground' : `${m10(x.freezeHigh)} m`}</span></button>`).join('') + `<p><span>${icon('snow')} New snow at the top, cm</span><span>${icon('freezing')} Freezing altitude</span></p>`;
+  document.querySelectorAll('#days button').forEach((b, i) => { b.onclick = () => { day = i; show(); }; });
+  $('#source').textContent = `${d.town ? `Furano town has ${d.town.depth} cm on the ground now. ` : ''}Forecast: ${d.source}. Each day’s snow is for the top. Feels is the coldest it gets while lifts run.`;
+  show();
+}).catch((e) => { console.error(e); $('#when').innerHTML = '<strong>The forecast didn’t load</strong><br>Check your connection and reload.'; });
+</script>
+</html>

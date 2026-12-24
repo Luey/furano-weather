@@ -1,0 +1,267 @@
+{
+ "lgrs": [
+  {
+   "id": "A",
+   "status": 0,
+   "operating_hours": "8:30-15:10"
+  },
+  {
+   "id": "B",
+   "status": 0,
+   "operating_hours": "9:00-15:10"
+  },
+  {
+   "id": "D",
+   "status": 0,
+   "operating_hours": "8:40-15:10"
+  },
+  {
+   "id": "E",
+   "status": 0,
+   "operating_hours": "9:00-15:10"
+  },
+  {
+   "id": "C",
+   "status": 0,
+   "operating_hours": "8:30-18:00"
+  },
+  {
+   "id": "1",
+   "status": 1,
+   "operating_hours": "9:00-16:00"
+  },
+  {
+   "id": "K",
+   "status": 1,
+   "operating_hours": "9:00-16:00"
+  },
+  {
+   "id": "F",
+   "status": 0,
+   "operating_hours": "8:30-15:10"
+  },
+  {
+   "id": "G",
+   "status": 0,
+   "operating_hours": "8:45-15:10"
+  },
+  {
+   "id": "H",
+   "status": 0,
+   "operating_hours": "9:00-15:10"
+  },
+  {
+   "id": "2",
+   "status": 1,
+   "operating_hours": "9:00-12:00<br />\n13:00-15:30"
+  }
+ ],
+ "courses": [
+  {
+   "id": "A1-1",
+   "status": 0
+  },
+  {
+   "id": "A1-2",
+   "status": 0
+  },
+  {
+   "id": "A1-3",
+   "status": 0
+  },
+  {
+   "id": "A2-1",
+   "status": 0
+  },
+  {
+   "id": "A2-2",
+   "status": 0
+  },
+  {
+   "id": "A4",
+   "status": 3
+  },
+  {
+   "id": "B1-1",
+   "status": 0
+  },
+  {
+   "id": "B1-2",
+   "status": 0
+  },
+  {
+   "id": "B1-3",
+   "status": 0
+  },
+  {
+   "id": "B1-4",
+   "status": 0
+  },
+  {
+   "id": "B2",
+   "status": 0
+  },
+  {
+   "id": "C1",
+   "status": 0
+  },
+  {
+   "id": "C2",
+   "status": 0
+  },
+  {
+   "id": "D1",
+   "status": 0
+  },
+  {
+   "id": "D2-1",
+   "status": 0
+  },
+  {
+   "id": "D2-2",
+   "status": 3
+  },
+  {
+   "id": "D3-1",
+   "status": 0
+  },
+  {
+   "id": "D3-2",
+   "status": 3
+  },
+  {
+   "id": "E2",
+   "status": 0
+  },
+  {
+   "id": "F1-1",
+   "status": 0
+  },
+  {
+   "id": "F1-2",
+   "status": 0
+  },
+  {
+   "id": "F2-1",
+   "status": 3
+  },
+  {
+   "id": "F2-2",
+   "status": 3
+  },
+  {
+   "id": "F3-1",
+   "status": 3
+  },
+  {
+   "id": "F3-2",
+   "status": 3
+  },
+  {
+   "id": "F4-1",
+   "status": 3
+  },
+  {
+   "id": "F4-2",
+   "status": 0
+  },
+  {
+   "id": "F4-3",
+   "status": 3
+  },
+  {
+   "id": "F5-1",
+   "status": 3
+  },
+  {
+   "id": "F5-2",
+   "status": 3
+  },
+  {
+   "id": "F6",
+   "status": 3
+  },
+  {
+   "id": "F7",
+   "status": 3
+  },
+  {
+   "id": "G1",
+   "status": 3
+  },
+  {
+   "id": "G2",
+   "status": 3
+  },
+  {
+   "id": "K1",
+   "status": 3
+  },
+  {
+   "id": "K2",
+   "status": 3
+  },
+  {
+   "id": "PZ-1",
+   "status": 3
+  },
+  {
+   "id": "PZ-2",
+   "status": 3
+  },
+  {
+   "id": "E1-1",
+   "status": 0
+  },
+  {
+   "id": "E1-2",
+   "status": 1
+  },
+  {
+   "id": "A3-1",
+   "status": 3
+  },
+  {
+   "id": "A3-2",
+   "status": 3
+  },
+  {
+   "id": "H1-1",
+   "status": 0
+  },
+  {
+   "id": "H1-2",
+   "status": 0
+  },
+  {
+   "id": "K3-1",
+   "status": 3
+  },
+  {
+   "id": "K3-2",
+   "status": 3
+  },
+  {
+   "id": "G3-1",
+   "status": 3
+  },
+  {
+   "id": "G3-2",
+   "status": 3
+  },
+  {
+   "id": "G3-3",
+   "status": 3
+  }
+ ],
+ "weathers": [
+  {
+   "name_en": "Top",
+   "snowbase": "100"
+  },
+  {
+   "name_en": "Bottom",
+   "snowbase": "60"
+  }
+ ]
+}
