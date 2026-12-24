@@ -8,11 +8,13 @@ export const LEVELS = [
   { id: 'mid', name: 'Mid', alt: 650 },
   { id: 'base', name: 'Base', alt: 250 },
 ];
+const SUMMIT = [43.3278, 142.3253]; // the ropeway's top station
+// The other positions are Panomax's own figure for its camera, and the Rhythm shop's.
 export const CAMS = [
-  { id: 'ropeway', name: 'Ropeway top', src: 'https://skiday.app/qjjomrGpZ2icbbkYBQxh/865036042048031/embed', kind: 'skiday', at: [43.3278, 142.3253] },
-  { id: 'stake', name: 'Snow stake', src: 'https://skiday.app/qjjomrGpZ2icbbkYBQxh/869223047442841/embed', kind: 'skiday', at: [43.3278, 142.3253] },
-  { id: 'zone', name: 'Furano zone', src: 'https://furano.panomax.com/', image: 'https://panodata.panomax.com/cams/10898/recent_default.jpg', kind: 'still', at: [43.3232, 142.3545] },
-  { id: 'street', name: 'Kitanomine street', src: 'https://g3.ipcamlive.com/player/player.php?alias=rhythmfurano&skin=white&mute=1&disableautofullscreen=1&disabletimelapseplayer=1&disabledownloadbutton=1&disableplaybackspeedbutton=1&disableuserpause=1', kind: 'video', at: [43.3440, 142.3625] },
+  { id: 'ropeway', name: 'Ropeway top', short: 'Summit', src: 'https://skiday.app/qjjomrGpZ2icbbkYBQxh/865036042048031/embed', kind: 'skiday', at: SUMMIT },
+  { id: 'stake', name: 'Snow stake', short: 'Stake', src: 'https://skiday.app/qjjomrGpZ2icbbkYBQxh/869223047442841/embed', kind: 'skiday', at: SUMMIT },
+  { id: 'zone', name: 'Furano zone', short: 'Slopes', src: 'https://furano.panomax.com/', image: 'https://panodata.panomax.com/cams/10898/recent_default.jpg', kind: 'still', at: [43.32343, 142.35388] },
+  { id: 'street', name: 'Kitanomine street', short: 'Street', src: 'https://g3.ipcamlive.com/player/player.php?alias=rhythmfurano&skin=white&mute=1&disableautofullscreen=1&disabletimelapseplayer=1&disabledownloadbutton=1&disableplaybackspeedbutton=1&disableuserpause=1', kind: 'video', at: [43.34326, 142.36244] },
 ];
 
 const LAT = 43.33, LON = 142.35;

@@ -113,7 +113,7 @@ h1{position:absolute;right:36px;top:6px;font:400 104px/1.1 var(--display);letter
 }
 @media(max-width:1240px){
  main{height:auto;min-height:0;overflow:visible;padding-bottom:24px;background:var(--snow)}
- #scene{flex:none;height:max(450px,54vw)}
+ #scene{flex:none;height:max(450px,70vw)}
  h1{font-size:46px;right:14px;top:8px}
  #when{right:16px;top:60px;font-size:12.5px;line-height:1.3}#when strong{display:block;margin:0;font-size:17px}
  #sign{left:0;right:0;top:auto;bottom:10px;margin:auto;transform:none!important;font-size:11.5px}#sign strong{font-size:16px}
@@ -239,7 +239,7 @@ const between = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
 // ---------- the view: from the town looking west, so south is on the left ----------
 const TURN = 35, FAR = 9;
-const home = () => ({ yaw: 0, tilt: small() ? 20 : 14 });
+const home = () => ({ yaw: 0, tilt: innerWidth < 600 ? 20 : 14 });
 const view = { ...home(), sheet: 0 }, goal = { ...view };
 let W = 1, H = 1, eye;
 function aim() {
@@ -468,8 +468,15 @@ const around = ([x, y], reach, step) => {
   return out.sort((a, b) => a.far - b.far);
 };
 const LEVEL_AT = { top: [-330, -50], mid: [190, -48], base: [100, -38] };
-const CAM_AT = { ropeway: [36, -160], stake: [178, -160], zone: [-190, -40], street: [-20, -200] };
-const PIN_AT = { ropeway: [30, -34], stake: [30, -4], zone: [40, 12], street: [-110, -40] }; // narrow screens
+// Places for a w by h label touching its point, then further and further out.
+const beside = (w, h) => {
+  const out = [];
+  for (let far = 9; far < 260; far += far < 40 ? 6 : 20) for (let k = 0; k <= 1; k += .125) {
+    const x = -far - w + k * (w + 2 * far), y = -far - h + k * (h + 2 * far);
+    out.push({ dx: x, dy: -far - h, far }, { dx: x, dy: far, far }, { dx: -far - w, dy: y, far }, { dx: far, dy: y, far });
+  }
+  return out;
+};
 const items = { levels: [], cams: [], pins: [], tags: [], sign: { el: $('#sign'), offsets: around([-160, -84], 320, 40) } };
 
 function makeTags() {
@@ -480,7 +487,15 @@ function makeTags() {
   const names = LEVELS.map((l) => ({ ...add(`<b>${l.name}</b>`, false, STATIONS[l.id], 15), station: true }));
   items.tags = [...names, ...lifts(true), ...runs(true), ...lifts(false), ...runs(false)];
 }
-const measure = () => [...items.levels, ...items.cams, ...items.pins, ...items.tags, items.sign].forEach((it) => { if (!it.el.classList.contains('big')) { it.w = it.el.offsetWidth; it.h = it.el.offsetHeight; } });
+const measure = () => [...items.levels, ...items.cams, ...items.pins, ...items.tags, items.sign].forEach((it) => { 
+  const els = it.els ?? [it.el];
+  if (els.some((el) => el.classList.contains('big'))) return;
+  it.w = els[0].offsetWidth; it.h = els[0].offsetHeight;
+  if (!it.els) return;
+  it.step = it.w + 6; // pictures from the same spot stay side by side
+  it.w += (els.length - 1) * it.step;
+  it.offsets = beside(it.w, it.h);
+});
 
 function arrange() {
   const s = small(), taken = [], paths = OPEN_PATHS.map(eye.see), marks = [];
@@ -493,7 +508,7 @@ function arrange() {
       if (o.far * .5 - 30 > least) break;
       const x = clamp(at.x + o.dx, 14, W - it.w - 22), y = clamp(at.y + o.dy, 14, H - it.h - 10), b = [x, y, x + it.w, y + it.h];
       if (hit(b)) continue;
-      const cost = o.far * .5 + Math.hypot(x - at.x - o.dx, y - at.y - o.dy) * .3 + paths.filter((p) => p.x > x - 8 && p.x < b[2] + 8 && p.y > y - 8 && p.y < b[3] + 8).length * 9 + (at.x > x && at.x < b[2] && at.y > y && at.y < b[3] ? 90 : 0) - (it.last === o ? 30 : 0);
+      const cost = o.far * .5 + Math.hypot(x - at.x - o.dx, y - at.y - o.dy) * .3 + paths.filter((p) => p.x > x - 8 && p.x < b[2] + 8 && p.y > y - 8 && p.y < b[3] + 8).length * (it.over ?? 9) + (at.x > x && at.x < b[2] && at.y > y && at.y < b[3] ? 90 : 0) - (it.last === o ? 30 : 0);
       if (cost < least) { least = cost; best = { o, b }; }
     }
     if (!best) return null;
@@ -521,18 +536,10 @@ function arrange() {
       if (b) { move(it.el, b[0], b[1]); clear(b, i); lead(p, b, 'var(--ink)'); }
     });
     placeSign();
-    for (const it of items.cams) {
-      const p = eye.see(it.at), b = settle(it, p);
-      if (!b) continue;
-      it.el.style.setProperty('--x', `${b[0]}px`); it.el.style.setProperty('--y', `${b[1]}px`);
-      const seen = !hidden(it.at);
-      lead(p, b, seen ? 'var(--line)' : 'var(--shut)');
-      if (seen) marks.push(`<circle cx="${p.x}" cy="${p.y}" r="5" fill="var(--line)" stroke="var(--snow)" stroke-width="2"/>`);
-    }
   }
-  for (const it of items.tags) {
+  const placeTag = (it) => {
     const p = eye.see(it.at), g = it.gap, wanted = s ? it.station || it.main : !it.station;
-    const places = [[g, -it.h / 2], [-g - it.w, -it.h / 2], [-it.w / 2, -it.h - g + 2], [-it.w / 2, g], [-g - it.w, 3], [-g - it.w, -it.h - 3], [g, 3], [g, -it.h - 3], [g, 12]].map(([dx, dy]) => [p.x + dx, p.y + dy, p.x + dx + it.w, p.y + dy + it.h]);
+    const places = [[g, -it.h / 2], [-g - it.w, -it.h / 2], [-it.w / 2, -it.h - g + 2], [-it.w / 2, g], [-g - it.w, 3], [-g - it.w, -it.h - 3], [g, 3], [g, -it.h - 3], [g, 12], [-g - it.w, 2 - it.h], [-2 * g - it.w, 0]].map(([dx, dy]) => [p.x + dx, p.y + dy, p.x + dx + it.w, p.y + dy + it.h]);
     const fits = (b) => b[0] > 4 && b[1] > 4 && b[2] < W - 4 && b[3] < H - 4 && !hit(b);
     // The side that covers least of the open runs, keeping the last one when it is as good.
     const covers = (b, i) => paths.filter((q) => q.x > b[0] - 3 && q.x < b[2] + 3 && q.y > b[1] && q.y < b[3]).length + i * .1 - (i === it.side ? 1.5 : 0);
@@ -540,15 +547,23 @@ function arrange() {
     it.side = free && free.cost < Infinity ? free.i : -1;
     it.el.style.visibility = it.side < 0 ? 'hidden' : '';
     if (it.side >= 0) { move(it.el, places[it.side][0], places[it.side][1]); taken.push(places[it.side]); }
-  }
-  if (s) for (const it of items.pins) {
+  };
+  // A camera sits against its dot. Only one pushed further away by its neighbours needs a line.
+  const placeCam = (it) => {
     const p = eye.see(it.at), b = settle(it, p), seen = !hidden(it.at);
-    it.el.style.visibility = b ? '' : 'hidden';
-    if (!b) continue;
-    move(it.el, b[0], b[1]);
-    lead(p, b, seen ? 'var(--line)' : 'var(--shut)');
-    if (seen) marks.push(`<circle cx="${p.x}" cy="${p.y}" r="4" fill="var(--line)" stroke="var(--snow)" stroke-width="2"/>`);
-  }
+    it.els.forEach((el, i) => {
+      el.style.visibility = b ? '' : 'hidden';
+      if (!b) return;
+      const x = b[0] + i * it.step, y = b[1];
+      if (s) move(el, x, y); else { el.style.setProperty('--x', `${x}px`); el.style.setProperty('--y', `${y}px`); }
+    });
+    if (!b) return;
+    if (Math.hypot(p.x - clamp(p.x, b[0], b[2]), p.y - clamp(p.y, b[1], b[3])) > 24) lead(p, b, seen ? 'var(--line)' : 'var(--shut)');
+    if (seen) marks.push(`<circle cx="${p.x}" cy="${p.y}" r="${s ? 4 : 5}" fill="var(--line)" stroke="var(--snow)" stroke-width="2"/>`);
+  };
+  for (const it of items.tags) if (it.station) placeTag(it);
+  (s ? items.pins : items.cams).forEach(placeCam);
+  for (const it of items.tags) if (!it.station) placeTag(it);
   for (const lift of resort.lifts) for (const end of [T.lifts[lift.id][0], T.lifts[lift.id].at(-1)]) {
     const at = spot(end, 18), p = eye.see(at);
     if (!hidden(at)) marks.push(`<circle cx="${p.x}" cy="${p.y}" r="${s ? 2.6 : 4.5}" fill="${lift.open ? 'var(--ink)' : 'var(--snow)'}" stroke="${lift.open ? 'var(--snow)' : 'var(--shut)'}" stroke-width="1.5"/>`);
@@ -700,11 +715,12 @@ document.querySelectorAll('.cam').forEach((cam, i) => {
   enlarge(cam, false);
   cam.querySelector('button').onclick = () => enlarge(cam, !cam.classList.contains('big'));
   const pin = document.createElement('button');
-  pin.className = 'pin'; pin.innerHTML = `${icon('camera')}${CAMS[i].name}`;
+  pin.className = 'pin'; pin.innerHTML = `${icon('camera')}${CAMS[i].short}`; pin.setAttribute('aria-label', `${CAMS[i].short}: ${CAMS[i].name} camera`);
   pin.onclick = (e) => { e.stopPropagation(); enlarge(cam, true); opener = pin; cam.querySelector('button').focus({ preventScroll: true }); };
   $('#pins').append(pin);
-  items.pins.push({ el: pin, at: spot(CAMS[i].at), offsets: around(PIN_AT[CAMS[i].id], 160, 10) });
-  items.cams.push({ el: cam, at: spot(CAMS[i].at), offsets: around(CAM_AT[CAMS[i].id], 320, 40) });
+  const place = CAMS[i].at, at = spot(place), same = items.cams.find((it) => it.place === place);
+  items.pins.push({ els: [pin], at, over: 1 });
+  if (same) same.els.push(cam); else items.cams.push({ els: [cam], place, at, over: 1 });
 });
 addEventListener('click', (e) => { const big = $('.cam.big'); if (big && !big.contains(e.target)) enlarge(big, false); });
 addEventListener('keydown', (e) => { const big = $('.cam.big'); if (big && e.key === 'Escape') enlarge(big, false); });
