@@ -46,7 +46,7 @@ h1{position:absolute;right:36px;top:6px;font:400 104px/1.1 var(--display);letter
 .snow{font:400 78px/.95 var(--display);letter-spacing:-.03em;display:flex;align-items:flex-end;gap:7px}
 .snow small{font:900 14px/1.15 'Zen Kaku Gothic New';letter-spacing:0;padding-bottom:9px}
 .icon{width:1.3em;height:1.3em;vertical-align:-.28em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.icon .solid{fill:currentColor}.icon .line{stroke:var(--line);stroke-width:2.6}
+.icon .solid{fill:currentColor}.icon .line{stroke:#5a9be3;stroke-width:2.6}
 .snow .icon{display:block;width:24px;height:24px;margin-bottom:3px}
 .level .same{font-size:12.5px;font-weight:700}
 .level dl{margin:6px 0 0;display:grid;grid-template-columns:auto auto;justify-content:start;gap:1px 7px;font-size:15px}
@@ -240,7 +240,7 @@ const between = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 // ---------- the view: from the town looking west, so south is on the left ----------
 const TURN = 35, FAR = 9;
 const home = () => ({ yaw: 0, tilt: innerWidth < 600 ? 20 : 14 });
-const view = { ...home(), sheet: 0 }, goal = { ...view };
+const view = { ...home(), freeze: -150 }, goal = { ...view };
 let W = 0, H = 0, eye; // no size until resize() has measured the scene and its labels
 function aim() {
   const a = view.yaw * Math.PI / 180, t = view.tilt * Math.PI / 180;
@@ -324,7 +324,6 @@ function ribbons() {
   return out;
 }
 
-const SHEET = { x0: .75, x1: 4.3, z0: .9, z1: 5.05 };
 const FLAKES = 4200;
 const flakes = () => { const rnd = random(3); return Array.from({ length: FLAKES }, () => { const x = -.6 + rnd() * 6.2, z = .8 + rnd() * 6.4; return [x, z, heightAt(x, z), rnd(), rnd()]; }).flat(); };
 
@@ -341,7 +340,7 @@ const HAZE = `uniform vec3 haze;uniform float gloom;float beyond(vec3 p){return 
   float solid(vec3 p){return 1.-smoothstep(1.2,2.4,beyond(p));}`;
 const SHADERS = {
   land: [`in vec4 p;uniform mat4 m;out vec3 P;out float lit;void main(){P=p.xyz;lit=p.w;gl_Position=m*vec4(p.xyz,1);}`,
-    `in vec3 P;in float lit;uniform vec2 size;uniform float px,pen,freeze;${CALM}${HAZE}out vec4 o;
+    `in vec3 P;in float lit;uniform vec2 size;uniform float px,freeze;${CALM}${HAZE}out vec4 o;
     float hash(vec2 q){q=fract(q*vec2(.1031,.1130));q+=dot(q,q.yx+33.33);return fract((q.x+q.y)*q.x);}
     float brush(vec2 q){vec2 i=floor(q),f=fract(q);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
     const vec3 COLD[5]=${inks(COLD)};const vec3 THAW[5]=${inks(THAW)};
@@ -349,13 +348,14 @@ const SHADERS = {
       vec2 s=vec2(gl_FragCoord.x/px,size.y-gl_FragCoord.y/px);float alt=P.y*1000.,clear=calm(s);
       float l=lit*(1.-.35*gloom)+.2*gloom+(hash(floor(P.xz*330.))-.5)*.07+(brush(P.xz*vec2(26,9))-.5)*.07;
       int tone=int(clamp(floor(l*5.6+clear*2.4),0.,4.));
-      vec3 col=far(alt<freeze?THAW[tone]:COLD[tone],P);
-      float d=abs(alt-freeze)/max(fwidth(alt),1e-4)/pen,edge=(1.-smoothstep(.3,1.,beyond(P)))*(1.-smoothstep(.4,.9,clear));
-      col=mix(col,vec3(.988,.992,.984),(1.-smoothstep(4.2,5.2,d))*edge);col=mix(col,vec3(.933,.353,.071),(1.-smoothstep(2.1,2.9,d))*edge);
+      // Warm ground fades into the cold, through a wash of blue that is deepest at the freezing altitude.
+      float over=alt-freeze+(brush(P.xz*vec2(9,7))-.5)*70.;
+      vec3 col=mix(THAW[tone],COLD[tone],smoothstep(-80.,50.,over));
+      col=far(mix(col,col*vec3(.50,.70,.94),smoothstep(-110.,10.,over)*(1.-smoothstep(10.,240.,over))*(1.-clear)),P);
       o=vec4(col,1)*solid(P);}`],
-  tree: [`in vec3 q;in vec4 at;uniform mat4 m;uniform vec3 right;uniform vec2 size;uniform float tall,fat,freeze;${CALM}${HAZE}out vec4 K;
+  tree: [`in vec3 q;in vec4 at;uniform mat4 m;uniform vec3 right;uniform vec2 size;uniform float tall,fat;${CALM}${HAZE}out vec4 K;
     void main(){vec4 b=m*vec4(at.xyz,1);vec2 s=(b.xy/b.w*vec2(.5,-.5)+.5)*size;
-      float k=calm(s)>.25||abs(at.y*1000.-freeze)<9.?0.:at.w*fat,near=clamp(at.z/${DEEP.toFixed(2)},0.,1.);
+      float k=calm(s)>.25?0.:at.w*fat,near=clamp(at.z/${DEEP.toFixed(2)},0.,1.);
       vec3 col=(q.z>.5?mix(vec3(128,166,172),vec3(60,118,102),near):mix(vec3(72,112,128),vec3(16,66,70),near))/255.;
       K=vec4(mix(col,haze,smoothstep(0.,1.7,beyond(at.xyz))),1)*solid(at.xyz);gl_Position=m*vec4(at.xyz+right*q.x*k+vec3(0,q.y*k/tall,0),1);}`,
     `in vec4 K;out vec4 o;void main(){o=K;}`],
@@ -365,11 +365,6 @@ const SHADERS = {
       vec4 q=mix(A,E,corner.x),n=m*vec4(mix(a,b,corner.x)+back*(.14-width*.004),1);float w=max(1.,width*fat);
       q.xy+=(vec2(-d.y,d.x)*corner.y*w+d*(corner.x*2.-1.)*(dash.x>0.?0.:w*.4))/size*q.w;q.z=n.z/n.w*q.w;K=c;D=along;G=dash;gl_Position=q;}`,
     `in vec3 K;in float D;in vec2 G;out vec4 o;void main(){if(G.x>0.&&mod(D,G.x+G.y)>G.x)discard;o=vec4(K,1);}`],
-  sheet: [`in vec2 p;uniform mat4 m;uniform float y;out vec2 P;void main(){P=p;gl_Position=m*vec4(p.x,y,p.y,1);}`,
-    // Its edges melt away, so the only hard orange line is the freezing line on the slopes.
-    `in vec2 P;uniform float strength;out vec4 o;void main(){
-      vec2 e=min(P-vec2(${SHEET.x0},${SHEET.z0}),vec2(${SHEET.x1},${SHEET.z1})-P);
-      o=vec4(1.,.55,.28,1)*.32*smoothstep(0.,.7,e.x)*smoothstep(0.,.7,e.y)*strength;}`],
   fall: [`in vec2 p;in vec3 g;uniform mat4 m;uniform float time,freeze,rain,px,wind,fat;uniform vec3 amount;out float R;
     float at(float h){return h<.65?mix(amount.z,amount.y,clamp((h-.25)/.4,0.,1.)):mix(amount.y,amount.x,clamp((h-.65)/.424,0.,1.));}
     void main(){float span=1.9-g.x,h=1.9-mod(g.y*span+time*(rain>0.?.62:.05+.04*g.z),span);
@@ -418,7 +413,6 @@ function build() {
     land: part('land', { ...land(), layout: { p: 4 } }),
     trees: part('tree', { data: CONIFER, layout: { q: 3 }, each: woods(), eachLayout: { at: 4 } }),
     ribbons: part('ribbon', { data: ribbons(), layout: { a: 3, b: 3, corner: 2, along: 1, c: 3, width: 1, dash: 2 } }),
-    sheet: part('sheet', { data: [SHEET.x0, SHEET.z0, SHEET.x1, SHEET.z0, SHEET.x0, SHEET.z1, SHEET.x1, SHEET.z1], layout: { p: 2 } }),
     fall: part('fall', { data: flakes(), layout: { p: 2, g: 3 } }),
   };
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
@@ -431,21 +425,18 @@ const falling = () => [...amounts('snow'), ...amounts('rain')].some((v) => v >= 
 
 function draw() {
   const px = Math.min(2, devicePixelRatio || 1), known = today()?.freezeHigh != null, s = small();
-  const all = { m: eye.matrix, px, pen: px * (s ? .6 : 1), size: [W, H], freeze: known ? view.sheet : -999, open: clearings, ...air };
+  const all = { m: eye.matrix, px, size: [W, H], freeze: known ? view.freeze : -999, open: clearings, ...air };
   const use = (...keys) => Object.fromEntries(keys.map((k) => [k, all[k]]));
   gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-  scene.land(gl.TRIANGLES, use('m', 'px', 'pen', 'size', 'freeze', 'open', 'haze', 'gloom'));
-  scene.trees(gl.TRIANGLES, { ...use('m', 'size', 'freeze', 'open', 'haze'), right: eye.right, tall: eye.tall, fat: clamp(210 / eye.scale, 1, 1.9) }, s ? .6 : 1);
+  scene.land(gl.TRIANGLES, use('m', 'px', 'size', 'freeze', 'open', 'haze', 'gloom'));
+  scene.trees(gl.TRIANGLES, { ...use('m', 'size', 'open', 'haze'), right: eye.right, tall: eye.tall, fat: clamp(210 / eye.scale, 1, 1.9) }, s ? .6 : 1);
   gl.depthMask(false);
   const share = clamp(W * H / 1.1e6, .25, 1);
-  const fall = { ...use('m', 'px'), time: clock, wind: (today()?.at.top.wind ?? 0) * .0025, fat: s ? .8 : 1, freeze: known ? view.sheet : 9999 };
+  const fall = { ...use('m', 'px'), time: clock, wind: (today()?.at.top.wind ?? 0) * .0025, fat: s ? .8 : 1, freeze: known ? view.freeze : 9999 };
   scene.fall(gl.POINTS, { ...fall, rain: 0, amount: amounts('snow') }, share);
   scene.fall(gl.POINTS, { ...fall, rain: 1, amount: amounts('rain') }, share);
   gl.depthMask(true);
   scene.ribbons(gl.TRIANGLES, { ...use('m', 'size'), back: eye.back, fat: clamp(eye.scale / 335, .5, 1.3) });
-  // Above the summit there is nothing left for the sheet to cut, so it fades out.
-  const strength = known ? clamp((1350 - view.sheet) / 200) : 0;
-  if (strength) { gl.depthMask(false); scene.sheet(gl.TRIANGLE_STRIP, { ...use('m'), y: view.sheet / 1000, strength }); gl.depthMask(true); }
 }
 
 // ---------- lettering and pictures that follow the mountain ----------
@@ -694,7 +685,7 @@ function show() {
   $('#levels').innerHTML = LEVELS.map((l) => levelHtml(l, d.at[l.id], d.at)).join('');
   items.levels = LEVELS.map((l, i) => ({ ...items.levels[i], id: l.id, el: $('#levels').children[i], offsets: items.levels[i]?.offsets ?? around(LEVEL_AT[l.id], 420, 30) }));
   document.querySelectorAll('#days button').forEach((b, i) => b.setAttribute('aria-pressed', i === day));
-  goal.sheet = clamp(d.freezeHigh ?? 0, 100, 1400); // out of sight under the valley floor, or just clear of the summit
+  goal.freeze = clamp(d.freezeHigh || -150, -150, 1500); // the blue wash stays out of sight when everything is frozen
   forget(); measure(); wake();
 }
 

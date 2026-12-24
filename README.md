@@ -2,7 +2,7 @@
 
 An installable web app (PWA) for Furano Ski Resort, Hokkaido: one 3D map of the mountain, on desktop and mobile. It shows:
 
-- **Forecast**: 7 days of new snow, rain, temperature, feels-like and wind for the top (1074 m), mid and base, with the freezing level drawn across the mountain.
+- **Forecast**: 7 days of new snow, rain, temperature, feels-like and wind for the top (1074 m), mid and base, with a blue shade across the mountain at the freezing level.
 - **Lifts and runs**: what's open, with lift hours.
 - **Snow depth**: top and base, from the resort.
 - **Webcams**: ropeway summit, snow stake, Furano zone and Kitanomine street.
