@@ -1,11 +1,11 @@
 // Written by scripts/update-resort.mjs. Don't edit by hand.
 export default {
-  "date": "2026-12-24",
-  "time": "18:46",
+  "date": "2026-12-25",
+  "time": "08:37",
   "url": "https://furapuri.com/ski/",
   "depth": {
-    "top": 100,
-    "base": 60
+    "top": 110,
+    "base": 65
   },
   "lifts": [
     {
@@ -26,8 +26,7 @@ export default {
       "id": "dh2",
       "name": "Downhill 2",
       "zone": "Furano",
-      "open": true,
-      "hours": "8:40–15:10"
+      "open": false
     },
     {
       "id": "dh3",
