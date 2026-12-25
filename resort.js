@@ -1,7 +1,7 @@
 // Written by scripts/update-resort.mjs. Don't edit by hand.
 export default {
   "date": "2026-12-25",
-  "time": "08:37",
+  "time": "19:32",
   "url": "https://furapuri.com/ski/",
   "depth": {
     "top": 110,
@@ -13,61 +13,63 @@ export default {
       "name": "Ropeway",
       "zone": "Furano",
       "open": true,
-      "hours": "8:30–15:10"
+      "hours": "8:30–15:20"
     },
     {
       "id": "dh1",
       "name": "Downhill 1",
       "zone": "Furano",
       "open": true,
-      "hours": "9:00–15:10"
+      "hours": "9:00–15:20"
     },
     {
       "id": "dh2",
       "name": "Downhill 2",
       "zone": "Furano",
-      "open": false
+      "open": true,
+      "hours": "8:40–15:20"
     },
     {
       "id": "dh3",
       "name": "Downhill 3",
       "zone": "Furano",
       "open": true,
-      "hours": "9:00–15:10"
+      "hours": "9:00–15:20"
     },
     {
       "id": "prince",
       "name": "Prince",
       "zone": "Furano",
       "open": true,
-      "hours": "8:30–18:00"
+      "hours": "8:30–19:30"
     },
     {
       "id": "link",
       "name": "Link",
       "zone": "Kitanomine",
       "open": true,
-      "hours": "9:00–15:10"
+      "hours": "9:00–15:20"
     },
     {
       "id": "gondola",
       "name": "Gondola",
       "zone": "Kitanomine",
-      "open": false
+      "open": true,
+      "hours": "9:00–15:20"
     },
     {
       "id": "kita1",
       "name": "Kitanomine 1",
       "zone": "Kitanomine",
       "open": true,
-      "hours": "8:30–15:10"
+      "hours": "8:30–15:20"
     },
     {
       "id": "kita2",
       "name": "Kitanomine 2",
       "zone": "Kitanomine",
       "open": true,
-      "hours": "8:45–15:10"
+      "hours": "8:45–15:20"
     }
   ],
   "runs": [
@@ -184,7 +186,7 @@ export default {
     {
       "id": "K1",
       "level": 2,
-      "status": "closed"
+      "status": "open"
     },
     {
       "id": "G3",
@@ -204,7 +206,7 @@ export default {
     {
       "id": "K3",
       "level": 3,
-      "status": "closed"
+      "status": "open"
     },
     {
       "id": "PZ",
