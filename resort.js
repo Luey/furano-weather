@@ -1,7 +1,7 @@
 // Written by scripts/update-resort.mjs. Don't edit by hand.
 export default {
   "date": "2026-12-26",
-  "time": "07:52",
+  "time": "11:29",
   "url": "https://furapuri.com/ski/",
   "depth": {
     "top": 165,
@@ -34,21 +34,21 @@ export default {
       "name": "Downhill 3",
       "zone": "Furano",
       "open": true,
-      "hours": "9:00–15:20"
+      "hours": "9:15–15:20"
     },
     {
       "id": "prince",
       "name": "Prince",
       "zone": "Furano",
       "open": true,
-      "hours": "8:30–19:30"
+      "hours": "8:45–19:30"
     },
     {
       "id": "link",
       "name": "Link",
       "zone": "Kitanomine",
       "open": true,
-      "hours": "9:00–15:20"
+      "hours": "9:15–15:20"
     },
     {
       "id": "gondola",
@@ -62,14 +62,14 @@ export default {
       "name": "Kitanomine 1",
       "zone": "Kitanomine",
       "open": true,
-      "hours": "8:30–15:20"
+      "hours": "9:15–15:20"
     },
     {
       "id": "kita2",
       "name": "Kitanomine 2",
       "zone": "Kitanomine",
       "open": true,
-      "hours": "8:45–15:20"
+      "hours": "9:15–15:20"
     }
   ],
   "runs": [
@@ -186,7 +186,7 @@ export default {
     {
       "id": "K1",
       "level": 2,
-      "status": "open"
+      "status": "closed"
     },
     {
       "id": "G3",
@@ -206,7 +206,7 @@ export default {
     {
       "id": "K3",
       "level": 3,
-      "status": "open"
+      "status": "closed"
     },
     {
       "id": "PZ",
