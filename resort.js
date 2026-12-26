@@ -1,11 +1,11 @@
 // Written by scripts/update-resort.mjs. Don't edit by hand.
 export default {
-  "date": "2026-12-26",
-  "time": "11:29",
+  "date": "2026-12-27",
+  "time": "07:15",
   "url": "https://furapuri.com/ski/",
   "depth": {
-    "top": 165,
-    "base": 100
+    "top": 110,
+    "base": 70
   },
   "lifts": [
     {
@@ -34,42 +34,42 @@ export default {
       "name": "Downhill 3",
       "zone": "Furano",
       "open": true,
-      "hours": "9:15–15:20"
+      "hours": "9:00–15:20"
     },
     {
       "id": "prince",
       "name": "Prince",
       "zone": "Furano",
       "open": true,
-      "hours": "8:45–19:30"
+      "hours": "8:30–19:30"
     },
     {
       "id": "link",
       "name": "Link",
       "zone": "Kitanomine",
       "open": true,
-      "hours": "9:15–15:20"
+      "hours": "9:00–15:20"
     },
     {
       "id": "gondola",
       "name": "Gondola",
       "zone": "Kitanomine",
-      "open": false,
-      "reason": "high wind"
+      "open": true,
+      "hours": "9:00–15:20"
     },
     {
       "id": "kita1",
       "name": "Kitanomine 1",
       "zone": "Kitanomine",
       "open": true,
-      "hours": "9:15–15:20"
+      "hours": "8:30–15:20"
     },
     {
       "id": "kita2",
       "name": "Kitanomine 2",
       "zone": "Kitanomine",
       "open": true,
-      "hours": "9:15–15:20"
+      "hours": "8:45–15:20"
     }
   ],
   "runs": [
@@ -146,7 +146,7 @@ export default {
     {
       "id": "G1",
       "level": 1,
-      "status": "closed"
+      "status": "open"
     },
     {
       "id": "F1",
@@ -156,17 +156,17 @@ export default {
     {
       "id": "F4",
       "level": 1,
-      "status": "part"
+      "status": "open"
     },
     {
       "id": "F5",
       "level": 1,
-      "status": "closed"
+      "status": "open"
     },
     {
       "id": "F6",
       "level": 1,
-      "status": "closed"
+      "status": "open"
     },
     {
       "id": "F7",
@@ -176,7 +176,7 @@ export default {
     {
       "id": "G2",
       "level": 2,
-      "status": "closed"
+      "status": "open"
     },
     {
       "id": "F2",
@@ -186,7 +186,7 @@ export default {
     {
       "id": "K1",
       "level": 2,
-      "status": "closed"
+      "status": "open"
     },
     {
       "id": "G3",
@@ -196,7 +196,7 @@ export default {
     {
       "id": "K2",
       "level": 3,
-      "status": "closed"
+      "status": "open"
     },
     {
       "id": "K4",
@@ -206,7 +206,7 @@ export default {
     {
       "id": "K3",
       "level": 3,
-      "status": "closed"
+      "status": "open"
     },
     {
       "id": "PZ",
