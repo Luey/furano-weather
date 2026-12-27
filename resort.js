@@ -1,7 +1,7 @@
 // Written by scripts/update-resort.mjs. Don't edit by hand.
 export default {
-  "date": "2026-12-27",
-  "time": "07:15",
+  "date": "2026-12-28",
+  "time": "06:40",
   "url": "https://furapuri.com/ski/",
   "depth": {
     "top": 110,
@@ -62,7 +62,7 @@ export default {
       "name": "Kitanomine 1",
       "zone": "Kitanomine",
       "open": true,
-      "hours": "8:30–15:20"
+      "hours": "8:30–19:30"
     },
     {
       "id": "kita2",
@@ -81,7 +81,7 @@ export default {
     {
       "id": "D2",
       "level": 1,
-      "status": "part"
+      "status": "open"
     },
     {
       "id": "B1",
