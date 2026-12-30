@@ -1,11 +1,11 @@
 // Written by scripts/update-resort.mjs. Don't edit by hand.
 export default {
-  "date": "2026-12-29",
-  "time": "09:34",
+  "date": "2026-12-30",
+  "time": "16:11",
   "url": "https://furapuri.com/ski/",
   "depth": {
-    "top": 115,
-    "base": 75
+    "top": 120,
+    "base": 80
   },
   "lifts": [
     {
@@ -141,7 +141,7 @@ export default {
     {
       "id": "A3",
       "level": 3,
-      "status": "closed"
+      "status": "open"
     },
     {
       "id": "G1",
