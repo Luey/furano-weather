@@ -1,7 +1,7 @@
 // Written by scripts/update-resort.mjs. Don't edit by hand.
 export default {
   "date": "2026-12-31",
-  "time": "07:39",
+  "time": "14:20",
   "url": "https://furapuri.com/ski/",
   "depth": {
     "top": 120,
@@ -54,8 +54,8 @@ export default {
       "id": "gondola",
       "name": "Gondola",
       "zone": "Kitanomine",
-      "open": true,
-      "hours": "9:00–15:20"
+      "open": false,
+      "reason": "high wind"
     },
     {
       "id": "kita1",
