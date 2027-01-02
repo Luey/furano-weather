@@ -1,7 +1,7 @@
 // Written by scripts/update-resort.mjs. Don't edit by hand.
 export default {
   "date": "2027-01-02",
-  "time": "08:45",
+  "time": "14:14",
   "url": "https://furapuri.com/ski/",
   "depth": {
     "top": 120,
@@ -19,20 +19,22 @@ export default {
       "id": "dh1",
       "name": "Downhill 1",
       "zone": "Furano",
-      "open": false
+      "open": true,
+      "hours": "9:00–15:20"
     },
     {
       "id": "dh2",
       "name": "Downhill 2",
       "zone": "Furano",
-      "open": false
+      "open": false,
+      "reason": "high wind"
     },
     {
       "id": "dh3",
       "name": "Downhill 3",
       "zone": "Furano",
-      "open": true,
-      "hours": "9:00–15:20"
+      "open": false,
+      "reason": "high wind"
     },
     {
       "id": "prince",
@@ -99,7 +101,7 @@ export default {
     {
       "id": "E2",
       "level": 2,
-      "status": "open"
+      "status": "closed"
     },
     {
       "id": "D3",
@@ -124,12 +126,12 @@ export default {
     {
       "id": "H1",
       "level": 2,
-      "status": "closed"
+      "status": "part"
     },
     {
       "id": "E1",
       "level": 3,
-      "status": "open"
+      "status": "closed"
     },
     {
       "id": "A4",
@@ -149,7 +151,7 @@ export default {
     {
       "id": "F1",
       "level": 1,
-      "status": "closed"
+      "status": "part"
     },
     {
       "id": "F4",
@@ -169,7 +171,7 @@ export default {
     {
       "id": "F7",
       "level": 1,
-      "status": "closed"
+      "status": "open"
     },
     {
       "id": "G2",
